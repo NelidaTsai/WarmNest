@@ -47,13 +47,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .room.night .day-only { display: none; }
 .room.night .haze { background: linear-gradient(rgba(70,80,120,.28), rgba(70,80,120,.12) 60%, rgba(255,248,234,.85)); }
 .rug { position: absolute; left: 50%; bottom: 3%; width: 92%; transform: translateX(-50%); }
-.chick-wrap { position: absolute; left: 50%; bottom: 9%; width: min(46%, 210px); aspect-ratio: 1; transform: translateX(-50%); z-index: 2; }
+.chick-wrap { position: absolute; left: 50%; bottom: 6%; width: min(62%, 280px); aspect-ratio: 1; transform: translateX(-50%); z-index: 2; }
 .chick-wrap svg { width: 100%; height: 100%; overflow: visible; }
 .chick { transform-origin: 50% 100%; animation: idle 3.2s ease-in-out infinite; }
 @keyframes idle { 0%,100% { transform: scale(1,1); } 50% { transform: scale(1.03,.97); } }
 .chick.img { position: relative; width: 100%; height: 100%; transform-origin: 50% 100%; }
 .chick.img img { position: absolute; left: 50%; bottom: 0; width: calc(100% * var(--s)); transform: translateX(-50%); filter: drop-shadow(0 8px 6px rgba(150,110,80,.18)); user-select: none; -webkit-user-select: none; }
-.chick.img .flower { position: absolute; width: calc(24% * var(--s)); left: 62%; bottom: calc(80% * var(--s)); }
+.chick.img .flower { position: absolute; aspect-ratio: 1; height: auto; width: calc(15% * var(--s)); left: 55%; bottom: calc(51% * var(--s)); }
 .chick.hop { animation: hop .6s cubic-bezier(.3,1.6,.5,1) 2; }
 @keyframes hop { 0%,100% { transform: translateY(0) scale(1,1); } 30% { transform: translateY(-34px) scale(.95,1.06); } 60% { transform: translateY(0) scale(1.08,.92); } }
 .alert { opacity: 0; }
@@ -61,7 +61,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes alert { 0% { opacity: 0; } 15%,70% { opacity: 1; } 100% { opacity: 0; } }
 
 /* 想法泡泡：平常顯示三條狀態，暖暖說話時換成文字 */
-.thought { position: absolute; left: 50%; bottom: calc(9% + min(46%, 210px) * .92); transform: translateX(-50%); z-index: 3;
+.thought { position: absolute; left: 50%; bottom: calc(6% + min(62%, 280px) * .66); transform: translateX(-50%); z-index: 3;
   background: rgba(255,252,245,.96); border: 2.5px solid var(--ink); border-radius: 30px 34px 30px 32px / 32px 28px 34px 30px;
   padding: 10px 16px; min-width: 150px; max-width: 78%; box-shadow: 0 3px 0 rgba(122,90,67,.12); }
 .thought::after { content: ""; position: absolute; left: 50%; bottom: -11px; width: 16px; height: 16px; margin-left: -8px; background: inherit;
@@ -522,12 +522,12 @@ const dayKey = t => { const d = new Date(t); return d.getFullYear() + "-" + (d.g
 const fade = t => Math.max(.28, 1 - (now() - t) / (24 * 3600e3) * .72);   // 腳印 24 小時內從 1 淡到 0.28
 
 /* ---------- 暖暖（SVG） ---------- */
-/* 暖暖的表情圖：放在 img/chick/表情.png（透明背景、正方形）。
+/* 暖暖的表情圖：放在 img/chick/表情.webp（透明背景、512×512，腳底對齊）。
    哪張圖還沒放，就自動用下面的 SVG 小雞代替 */
 const FACES = ["idle", "happy", "love", "eating", "sleepy", "thinking", "surprised"];
 const faceOK = {};
-FACES.forEach(f => { const im = new Image(); im.onload = () => { faceOK[f] = true; if ($("#chickWrap")) { $("#chickWrap").dataset.k = ""; $("#lvFace").dataset.k = ""; if (state && state.events) renderHome(); } }; im.src = `img/chick/${f}.png`; });
-const faceSrc = f => faceOK[f] ? `img/chick/${f}.png` : faceOK.idle ? "img/chick/idle.png" : null;
+FACES.forEach(f => { const im = new Image(); im.onload = () => { faceOK[f] = true; if ($("#chickWrap")) { $("#chickWrap").dataset.k = ""; $("#lvFace").dataset.k = ""; if (state && state.events) renderHome(); } }; im.src = `img/chick/${f}.webp`; });
+const faceSrc = f => faceOK[f] ? `img/chick/${f}.webp` : faceOK.idle ? "img/chick/idle.webp" : null;
 let tempFace = null, faceTimer;
 function setFace(f, ms = 2600) {           // 暫時換表情，時間到回到平常
   tempFace = f; clearTimeout(faceTimer);
