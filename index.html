@@ -343,7 +343,7 @@ body.big .actions { gap: 4px; padding-left: 8px; padding-right: 8px; }
   <div id="settings">
     <div class="row"><span>🌙 暫停分享（不留腳印）</span><input type="checkbox" class="toggle" id="pauseToggle"></div>
     <div class="row"><span>🔠 大字模式</span><input type="checkbox" class="toggle" id="bigToggle"></div>
-    <div class="row"><span>🤖 Gradio</span><span style="display:flex;gap:6px;width:62%"><input type="text" id="gradioInput" placeholder="gradio.live 網址或 帳號/Space" style="width:100%"><button class="small-btn" id="testAI">測試</button></span></div>
+    <div class="row"><span>🤖 AI 大腦<small class="muted" id="aiWho" style="display:block;font-size:.72em"></small></span><span style="display:flex;gap:6px;width:62%"><input type="text" id="gradioInput" placeholder="貼上 gradio.live 網址" style="width:100%"><button class="small-btn" id="testAI">測試</button></span></div>
     <div class="row"><span>☁️ 家庭同步</span><span id="syncInfo" style="text-align:right"></span></div>
     <div class="row"><span>🎬 Demo 工具</span><span>
       <button class="small-btn" id="seedBtn">放入示範資料</button>
@@ -467,7 +467,8 @@ const CloudStore = {
           if (JSON.stringify(a[id]) !== JSON.stringify(b[id])) upd[`${k}.${id}`] = b[id] === undefined ? fs.deleteField() : b[id];
         }
       }
-      if (JSON.stringify(old.aiQuiz) !== JSON.stringify(s.aiQuiz)) upd.aiQuiz = s.aiQuiz === undefined ? fs.deleteField() : s.aiQuiz;
+      for (const k of ["aiQuiz", "ai"])
+        if (JSON.stringify(old[k]) !== JSON.stringify(s[k])) upd[k] = s[k] === undefined ? fs.deleteField() : s[k];
       if (Object.keys(upd).length) write = fs.updateDoc(this.ref, upd);
     }
     this.cache = structuredClone(s);
@@ -698,7 +699,7 @@ function renderQuiz() {
   const { key, items, ai } = currentQuiz(w);
   const done = (state.quiz[me] && state.quiz[me][key]) || {};
   const mon = new Date((w * 7 - 4) * 86400000), sun = new Date(mon.getTime() + 6 * 86400000), md = d => (d.getMonth() + 1) + "/" + d.getDate();
-  const canAI = !!Prefs.get("gradio", "");
+  const canAI = !!aiUrl();
   $("#quizWeek").innerHTML = esc(md(mon) + "–" + md(sun) + " 這週・") + (ai
     ? `🐥 暖暖從家庭回憶庫出的題目（主題：${esc(ai.theme)}・${esc(member(ai.by).name)} 請暖暖出的）`
     : "題目來自手動整理的題庫" + (canAI
@@ -879,10 +880,23 @@ function addMsg(text, who, tag = "") {
 /* ---------- 串接 Gradio（暖暖的大腦） ---------- */
 const GRADIO_CDN = "https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js";
 const AI_TIMEOUT = 30000;       // 30 秒沒回就改用內建回覆
-let gClient = null, gUrl = "", aiState = "";   // aiState：ok / fail / ""（還沒試過）
+/* AI 大腦的網址存在全家共用的資料裡（state.ai）：一個人貼上，全家的手機都會用 */
+const aiUrl = () => (state && state.ai && state.ai.url) || Prefs.get("gradio", "");
+const validAIUrl = u => /^https:\/\/[^\s"'<>]+$/.test(u) || /^[\w.-]+\/[\w.-]+$/.test(u);
+function setAIUrl(url) {
+  url = url.trim();
+  if (url && !validAIUrl(url)) { toast("網址格式不對：請貼 https:// 開頭的 gradio.live 網址"); return false; }
+  Prefs.set("gradio", url);
+  state = Store.load();
+  if (url) state.ai = { url, by: me, at: now() }; else delete state.ai;
+  Store.save(state);
+  gClient = null; aiState = ""; renderAIMode(); renderAIWho();
+  return true;
+}
+let gClient = null, gUrl = "", aiState = "", aiSeenUrl = "";   // aiState：ok / fail / ""（還沒試過）
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("逾時")), ms))]);
 async function gradioClient() {
-  const url = Prefs.get("gradio", "");
+  const url = aiUrl();
   if (!url) return null;
   if (gClient && gUrl === url) return gClient;
   const { Client } = await import(GRADIO_CDN);
@@ -890,7 +904,7 @@ async function gradioClient() {
   return gClient;
 }
 async function askGradio(text) {
-  if (!Prefs.get("gradio", "")) return null;
+  if (!aiUrl()) return null;
   try {
     const app = await gradioClient();
     const ctx = `[說話的人：${member(me).name}；家人狀態：${statusSummary()}]`;
@@ -910,7 +924,7 @@ async function sendChat(text) {
   text = text.trim(); if (!text || chatBusy) return;
   chatBusy = true; $("#chatInput").disabled = $("#chatSend").disabled = true;
   addMsg(text, "me"); $("#chatInput").value = "";
-  const usingAI = !!Prefs.get("gradio", "");
+  const usingAI = !!aiUrl();
   let typing = null;
   if (usingAI) {
     setChatChick("think", "想一想…");
@@ -929,9 +943,14 @@ async function sendChat(text) {
 $("#chatSend").addEventListener("click", () => sendChat($("#chatInput").value));
 $("#chatInput").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) sendChat(e.target.value); });
 $("#quick").addEventListener("click", e => { if (e.target.tagName === "BUTTON") sendChat(e.target.textContent); });
+function renderAIWho() {
+  const a = state && state.ai;
+  $("#aiWho").textContent = a ? `${member(a.by).name} ${ago(a.at)}設定，全家共用` : "貼一次，全家的手機都會用";
+}
 function renderAIMode() {
+  if (aiUrl() !== aiSeenUrl) { aiSeenUrl = aiUrl(); aiState = ""; gClient = null; }   // 家人換了新網址
   // 不顯示完整網址：拍 Demo 時網址外流，別人就能用你的 Groq 額度
-  const s = Prefs.get("gradio", "");
+  const s = aiUrl();
   $("#aiMode").textContent = !s ? "🤖 目前是內建回覆。到 ⚙️ 填入 Gradio 網址，暖暖就會用 AI 回答。"
     : aiState === "ok" ? "🟢 暖暖的 AI 大腦已連上"
     : aiState === "fail" ? "🔴 連不上 AI 大腦，先用內建回覆（Colab 還開著嗎？網址有沒有換新？）"
@@ -972,17 +991,16 @@ function setMe(id) {
     openApp();
   }
 }
-$("#whoChip").addEventListener("click", () => { $("#settings").style.display = ""; $("#modal").classList.add("on"); });
+$("#whoChip").addEventListener("click", () => { $("#gradioInput").value = aiUrl(); renderAIWho(); $("#settings").style.display = ""; $("#modal").classList.add("on"); });
 $("#closeModal").addEventListener("click", () => $("#modal").classList.remove("on"));
 $("#pauseToggle").addEventListener("change", e => {
   state = Store.load(); state.paused[me] = e.target.checked; Store.save(state); renderAll();
 });
 $("#bigToggle").addEventListener("change", e => { Prefs.set("big:" + me, e.target.checked); document.body.classList.toggle("big", e.target.checked); });
-$("#gradioInput").value = Prefs.get("gradio", "");
-$("#gradioInput").addEventListener("change", e => { Prefs.set("gradio", e.target.value.trim()); gClient = null; aiState = ""; renderAIMode(); });
+$("#gradioInput").addEventListener("change", e => setAIUrl(e.target.value));
 $("#testAI").addEventListener("click", async () => {
-  Prefs.set("gradio", $("#gradioInput").value.trim()); gClient = null; aiState = "";
-  if (!Prefs.get("gradio", "")) return toast("請先貼上 gradio.live 網址");
+  if (!setAIUrl($("#gradioInput").value)) return;
+  if (!aiUrl()) return toast("請先貼上 gradio.live 網址");
   toast("連線中…");
   try { await gradioClient(); aiState = "ok"; toast("🟢 連上了！到 💬 跟暖暖說話吧"); }
   catch (err) { console.warn(err); aiState = "fail"; toast("🔴 連不上：確認 Colab 還在執行、網址是最新的"); }
@@ -990,11 +1008,13 @@ $("#testAI").addEventListener("click", async () => {
 });
 $("#clearBtn").addEventListener("click", () => {
   if (!confirm("清除所有家人的紀錄？")) return;
-  Store.save(Store.empty()); state = Store.load(); renderAll();
+  const e = Store.empty(); if (state.ai) e.ai = state.ai;   // AI 大腦的網址留著
+  Store.save(e); state = Store.load(); renderAll();
 });
 $("#seedBtn").addEventListener("click", () => {   // 讓 Demo 影片一開始就有「腳印」與「成長」
   if (Store.mode === "cloud" && !confirm("示範資料會覆蓋全家的雲端紀錄，確定嗎？")) return;
   const s = Store.empty(), H = 3600e3, D = 24 * H, t = now();
+  if (state.ai) s.ai = state.ai;
   for (let d = 4; d >= 1; d--) FAMILY.forEach((f, i) => {
     s.events.push({ id: "s" + d + i, who: f.id, type: ["morning", "ate", "home", "sleep"][(d + i) % 4], at: t - d * D + i * H });
   });

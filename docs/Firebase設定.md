@@ -26,7 +26,7 @@ service cloud.firestore {
     match /families/{homeId} {
       allow read: if homeId.size() >= 20;
       allow create, update: if homeId.size() >= 20
-        && request.resource.data.keys().hasOnly(['events', 'dining', 'paused', 'quiz', 'aiQuiz']);
+        && request.resource.data.keys().hasOnly(['events', 'dining', 'paused', 'quiz', 'aiQuiz', 'ai']);
       allow delete: if false;
     }
   }

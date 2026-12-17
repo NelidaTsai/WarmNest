@@ -52,6 +52,7 @@
   - `CloudStore`：Firebase Firestore，`FIREBASE_CONFIG` 有設定且網址帶 `?home=家的代碼` 時啟用；連不上就自動退回本機模式
 - 雲端寫入只送有變動的欄位（新事件用 `arrayUnion`，其他用 `dining.mom` 這種欄位路徑），避免兩支手機同時操作互相覆蓋
 - 事件格式：`{ id, who, type, at }`，`type` 是 `ACTIONS` 的 key 或 `pinch`、`dining`
+- 共享欄位：`events`、`dining`、`paused`、`quiz`、`aiQuiz`（本週 AI 題目）、`ai`（AI 大腦網址 `{ url, by, at }`，一人設定全家共用；畫面上不顯示網址）
 - 共享資料只能透過 `Store.load()`／`Store.save()` 存取。新增共享欄位時，要同時改 `CloudStore.save` 的差異比對和 `docs/Firebase設定.md` 的安全規則
 
 ## 暖暖人設（改 `gradio/persona.txt` 時）
