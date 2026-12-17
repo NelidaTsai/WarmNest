@@ -234,7 +234,7 @@ body.paused .paused-note { display: block; }
   <div id="settings">
     <div class="row"><span>🌙 暫停分享（不留腳印）</span><input type="checkbox" class="toggle" id="pauseToggle"></div>
     <div class="row"><span>🔠 大字模式</span><input type="checkbox" class="toggle" id="bigToggle"></div>
-    <div class="row"><span>🤖 Gradio Space</span><input type="text" id="gradioInput" placeholder="帳號/space 名稱"></div>
+    <div class="row"><span>🤖 Gradio</span><input type="text" id="gradioInput" placeholder="gradio.live 網址或 帳號/Space"></div>
     <div class="row"><span>🎬 Demo 工具</span><span>
       <button class="small-btn" id="seedBtn">放入示範資料</button>
       <button class="small-btn" id="clearBtn">清除</button></span></div>
@@ -576,7 +576,7 @@ $("#chatInput").addEventListener("keydown", e => { if (e.key === "Enter" && !e.i
 $("#quick").addEventListener("click", e => { if (e.target.tagName === "BUTTON") sendChat(e.target.textContent); });
 function renderAIMode() {
   const s = Prefs.get("gradio", "");
-  $("#aiMode").textContent = s ? `🤖 已連到 Gradio：${s}（失敗時自動改用內建回覆）` : "🤖 目前是內建回覆（未連 Gradio）。到 ⚙️ 填入 Space 名稱即可接上 LLM。";
+  $("#aiMode").textContent = s ? `🤖 已連到 Gradio：${s}（失敗時自動改用內建回覆）` : "🤖 目前是內建回覆（未連 Gradio）。到 ⚙️ 填入 Gradio 網址即可接上 LLM。";
 }
 
 /* ---------- 分頁 ---------- */
