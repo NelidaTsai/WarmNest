@@ -7,7 +7,8 @@
 - `index.html`：整個前端（HTML＋CSS＋JS 都在這一個檔案），部署在 GitHub Pages
 - `fonts/`：源柔ゴシック P（`GenJyuuGothic-P-Regular.ttf`、`GenJyuuGothic-P-Bold.ttf`，SIL OFL），要一起上傳
 - `docs/開發紀錄.md`：每次改動的設計決定、遇到的問題與解法（期末「專案反思」的素材）
-- `gradio/`（之後新增）：暖暖聊天、回憶問答 RAG，API 金鑰只放在 Hugging Face Space 的 Secrets
+- `gradio/`：暖暖聊天後端（Gradio＋Groq），部署到 Hugging Face Spaces；人設在 `gradio/persona.txt`。API 金鑰只放在 Space 的 Secrets（`GROQ_API_KEY`），絕對不能寫進 repo 或 `index.html`
+- `docs/暖暖人設.md`：人設的設計決定與三個模型的比較表
 
 ## 風格
 - 色票只能用這些（已寫成 CSS 變數，不要另外寫死色碼）：
@@ -39,6 +40,11 @@
 - 目前 `Store` 用 localStorage，同一個瀏覽器的多個分頁會即時同步（用 `?who=me`、`?who=mom` 開兩個分頁模擬兩個家）
 - 換 Firebase 時只改 `Store` 的 `load`／`save`／`subscribe`，其他程式不動
 - 事件格式：`{ id, who, type, at }`，`type` 是 `ACTIONS` 的 key 或 `pinch`、`dining`
+
+## 暖暖人設（改 `gradio/persona.txt` 時）
+- 每條規則都要能在 `docs/暖暖人設.md` 第 1 節找到理由；新增規則就同步補上
+- 改完要用 `docs/暖暖人設.md` 第 3 節的 10 題重新測試
+- 前端送給 `/chat` 的格式固定為 `[說話的人：名字；家人狀態：…]` 加換行再接訊息，前後端要一起改
 
 ## 研究引用規則
 - 只引用 LLM Wiki 裡 6 篇文獻已有的內容與數字，不要補沒有依據的數字
