@@ -5,6 +5,7 @@
 
 ## 檔案結構
 - `index.html`：整個前端（HTML＋CSS＋JS 都在這一個檔案），部署在 GitHub Pages
+- `demo.html`：展覽模式外框，並排兩個 `index.html?demo&who=…` 畫面。`?demo` 時資料存在 `warmnest:demo`（不碰雲端、不碰真正的紀錄），由左邊畫面帶 `&seed` 放入示範資料，閒置 3 分鐘自動重來
 - `fonts/`：源柔ゴシック P（`GenJyuuGothic-P-Regular.ttf`、`GenJyuuGothic-P-Bold.ttf`，SIL OFL），要一起上傳
 - `docs/開發紀錄.md`：每次改動的設計決定、遇到的問題與解法（期末「專案反思」的素材）
 - `gradio/`：暖暖聊天後端（Gradio＋Groq），部署到 Hugging Face Spaces；人設在 `gradio/persona.txt`。API 金鑰只放在 Space 的 Secrets（`GROQ_API_KEY`），絕對不能寫進 repo 或 `index.html`

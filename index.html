@@ -190,6 +190,8 @@ body.big .actions { gap: 4px; padding-left: 8px; padding-right: 8px; }
 .modal h2 { margin: 0 0 6px; font-size: 1.15em; }
 .pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
 .pick button { background: var(--cream); border: 2.5px solid var(--ink); border-radius: 18px; padding: 14px 4px; font-weight: 700; box-shadow: 0 3px 0 rgba(122,90,67,.15); }
+.demo-link { display: block; text-align: center; margin: -2px 0 12px; padding: 12px; border: 2.5px dashed var(--ink); border-radius: 18px; background: var(--bg2); color: var(--text); text-decoration: none; }
+body.demo .demo-link { display: none; }
 .pick button i { display: block; font-style: normal; font-size: 28px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
 .row:last-child { border: 0; }
@@ -338,8 +340,9 @@ body.big .actions { gap: 4px; padding-left: 8px; padding-right: 8px; }
 <!-- 選身分／設定 -->
 <div class="modal" id="modal"><div class="card">
   <h2>你是家裡的誰？</h2>
-  <div class="muted">在兩個瀏覽器分頁選不同身分，就能模擬兩個家（Demo 用）。</div>
+  <div class="muted">選你的身分就能開始。只是來看看的話，點下面的「兩個家並排試玩」。</div>
   <div class="pick" id="pick"></div>
+  <a class="demo-link" id="demoLink" href="demo.html">👀 第一次來？<b>兩個家並排試玩</b></a>
   <div id="settings">
     <div class="row"><span>🌙 暫停分享（不留腳印）</span><input type="checkbox" class="toggle" id="pauseToggle"></div>
     <div class="row"><span>🔠 大字模式</span><input type="checkbox" class="toggle" id="bigToggle"></div>
@@ -412,7 +415,9 @@ const FIREBASE_CONFIG = {
   appId: "1:415889561714:web:af104eee10e0c0c6b14aeb",
 };
 const FIREBASE_VERSION = "13.5.1";
-const KEY = "warmnest:v1";
+// 展覽模式（demo.html 裡並排的兩個畫面）：資料另外存，不碰雲端、不碰這台電腦原本的紀錄
+const DEMO = new URLSearchParams(location.search).has("demo");
+const KEY = DEMO ? "warmnest:demo" : "warmnest:v1";
 const emptyState = () => ({ events: [], dining: {}, paused: {}, quiz: {} });
 
 const LocalStore = {
@@ -482,6 +487,7 @@ const CloudStore = {
 
 // 家的代碼：網址的 ?home= 優先，記在這台裝置上，下次打開就不用再帶
 const homeId = (() => {
+  if (DEMO) return "";
   const p = new URLSearchParams(location.search).get("home");
   if (p) localStorage.setItem("warmnest:home", p);
   return p || localStorage.getItem("warmnest:home") || "";
@@ -775,7 +781,7 @@ $("#gift").addEventListener("click", () => {
   if (gift.pinches) hearts(Math.min(10, 3 + gift.pinches * 2));
   gift = null;
 });
-const seenKey = () => "warmnest:seen:" + me;
+const seenKey = () => (DEMO ? "warmnest:demo-seen:" : "warmnest:seen:") + me;
 function markSeen(t) { if (t > (+localStorage.getItem(seenKey()) || 0)) localStorage.setItem(seenKey(), t); }
 function reactToNew(first) {
   const seen = +localStorage.getItem(seenKey()) || 0;
@@ -1011,8 +1017,7 @@ $("#clearBtn").addEventListener("click", () => {
   const e = Store.empty(); if (state.ai) e.ai = state.ai;   // AI 大腦的網址留著
   Store.save(e); state = Store.load(); renderAll();
 });
-$("#seedBtn").addEventListener("click", () => {   // 讓 Demo 影片一開始就有「腳印」與「成長」
-  if (Store.mode === "cloud" && !confirm("示範資料會覆蓋全家的雲端紀錄，確定嗎？")) return;
+function seedDemo() {   // 讓 Demo 影片、展覽一開始就有「腳印」與「成長」
   const s = Store.empty(), H = 3600e3, D = 24 * H, t = now();
   if (state.ai) s.ai = state.ai;
   for (let d = 4; d >= 1; d--) FAMILY.forEach((f, i) => {
@@ -1022,8 +1027,16 @@ $("#seedBtn").addEventListener("click", () => {   // 讓 Demo 影片一開始就
   if (others[0]) s.events.push({ id: "sa", who: others[0].id, type: "ate", at: t - 10 * 60000 });
   if (others[1]) s.events.push({ id: "sb", who: others[1].id, type: "home", at: t - 2 * H });
   s.events.sort((a, b) => a.at - b.at);
-  Store.save(s); markSeen(t); state = Store.load(); renderAll(); toast("已放入示範資料：4 天的紀錄＋今天的腳印");
+  Store.save(s); markSeen(t); state = Store.load(); renderAll();
+}
+$("#seedBtn").addEventListener("click", () => {
+  if (Store.mode === "cloud" && !confirm("示範資料會覆蓋全家的雲端紀錄，確定嗎？")) return;
+  seedDemo(); toast("已放入示範資料：4 天的紀錄＋今天的腳印");
 });
+if (DEMO) {   // 告訴外框「有人在玩」，閒置太久外框會自動重來
+  const ping = () => { try { parent.postMessage("warmnest-activity", location.origin); } catch {} };
+  ["pointerdown", "keydown"].forEach(ev => document.addEventListener(ev, ping, true));
+}
 
 /* ---------- 啟動 ---------- */
 function renderAll() { state = Store.load(); renderHome(); renderTable(); renderQuiz(); renderAIMode(); }
@@ -1047,6 +1060,7 @@ function openApp() {
 function renderSync() {
   const el = $("#syncInfo");
   const invite = `${location.origin}${location.pathname}?home=${homeId}`;
+  if (DEMO) { el.textContent = "展覽模式：資料只在這台電腦"; return; }
   if (Store.mode === "cloud") {
     el.innerHTML = `🟢 雲端同步中<br><button class="small-btn" id="copyInvite">複製邀請連結</button> <button class="small-btn" id="leaveHome">改回本機</button>`;
     $("#copyInvite").onclick = async () => {
@@ -1081,11 +1095,14 @@ function renderSync() {
     Store = LocalStore;
     setTimeout(() => toast("☁️ 雲端同步連不上，先用本機模式"), 300);
   }
+  document.body.classList.toggle("demo", DEMO);
   state = Store.load();
   Store.subscribe(() => { state = Store.load(); reactToNew(false); renderAll(); });
   setInterval(renderAll, 60000);   // 腳印每分鐘變淡一點
   renderSync();
+  if (DEMO && new URLSearchParams(location.search).has("seed")) { state = Store.load(); seedDemo(); }
   if (me && FAMILY.some(f => f.id === me)) setMe(me), openApp();
+  if (DEMO) try { parent.postMessage("warmnest-ready", location.origin); } catch {}
   else { $("#settings").style.display = "none"; $("#modal").classList.add("on"); }
 })();
 </script>
