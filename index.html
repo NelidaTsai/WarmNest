@@ -104,7 +104,20 @@ body.big .btn { padding: 20px 8px; }
 /* ---------- 聊天 ---------- */
 .chat { display: flex; flex-direction: column; gap: 8px; max-height: 52vh; overflow-y: auto; padding-right: 2px; }
 .msg { max-width: 82%; padding: 9px 13px; border-radius: 16px; line-height: 1.5; }
-.msg.bot { background: var(--bg2); align-self: flex-start; border-bottom-left-radius: 4px; }
+.msg.bot { background: var(--bg2); border-bottom-left-radius: 4px; max-width: 100%; }
+.bot-row { display: flex; align-items: flex-end; gap: 6px; align-self: flex-start; max-width: 88%; }
+.avatar { width: 34px; height: 34px; flex: none; }
+.msg .tag { display: block; font-size: .72em; color: var(--muted); margin-top: 3px; }
+.chat-head { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 2px dashed var(--line); }
+.chat-head .mini { width: 58px; height: 58px; flex: none; transform-origin: 50% 100%; }
+.chat-head .mini.hop { animation: hop .6s cubic-bezier(.3,1.6,.5,1) 1; }
+.chat-head .mini.think { animation: think 1s ease-in-out infinite; }
+@keyframes think { 0%,100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+.chat-head small { display: block; color: var(--muted); font-size: .82em; }
+.dots i { display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%; background: var(--accent2); animation: dot 1s infinite; }
+.dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes dot { 0%,100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+.chat-in button:disabled, .chat-in input:disabled { opacity: .55; }
 .msg.me { background: #fff; border: 2px solid var(--line); align-self: flex-end; border-bottom-right-radius: 4px; }
 .chat-in { display: flex; gap: 8px; margin-top: 10px; }
 .chat-in input { flex: 1; font: inherit; color: inherit; padding: 12px 14px; border-radius: 14px; border: 2px solid var(--line); background: #fff; outline: none; }
@@ -204,6 +217,10 @@ body.paused .paused-note { display: block; }
   <!-- AI｜暖暖聊天 -->
   <section class="page" id="page-chat">
     <div class="card">
+      <div class="chat-head">
+        <div class="mini" id="chatChick"></div>
+        <div><b>暖暖</b><small id="chatStatus">在小屋裡等你說話</small></div>
+      </div>
       <div class="chat" id="chat"></div>
       <div class="chat-in">
         <input id="chatInput" placeholder="跟暖暖說話…" autocomplete="off">
@@ -234,7 +251,7 @@ body.paused .paused-note { display: block; }
   <div id="settings">
     <div class="row"><span>🌙 暫停分享（不留腳印）</span><input type="checkbox" class="toggle" id="pauseToggle"></div>
     <div class="row"><span>🔠 大字模式</span><input type="checkbox" class="toggle" id="bigToggle"></div>
-    <div class="row"><span>🤖 Gradio</span><input type="text" id="gradioInput" placeholder="gradio.live 網址或 帳號/Space"></div>
+    <div class="row"><span>🤖 Gradio</span><span style="display:flex;gap:6px;width:62%"><input type="text" id="gradioInput" placeholder="gradio.live 網址或 帳號/Space" style="width:100%"><button class="small-btn" id="testAI">測試</button></span></div>
     <div class="row"><span>🎬 Demo 工具</span><span>
       <button class="small-btn" id="seedBtn">放入示範資料</button>
       <button class="small-btn" id="clearBtn">清除</button></span></div>
@@ -542,41 +559,106 @@ function statusSummary() {
   }).join("，");
 }
 function localReply(text) {
-  if (/還好|家人|大家|爸|媽|今天/.test(text) && !/說/.test(text)) return `我看看喔…${statusSummary()}。大家都有好好的啦，啾！`;
+  if (/還好|家人|大家|爸|媽|今天/.test(text) && !/說/.test(text)) return `我看看喔…${statusSummary()}。大家都有來看我喔，啾！`;
   if (/晚安|睡/.test(text)) { addEvent("sleep"); return "好喔～我會跟大家說你要睡了，晚安啾 🌙"; }
   if (/想你|想念|愛/.test(text)) { addEvent("pinch"); return "我幫你捏了大家一下，他們會看到愛心喔 💗"; }
   if (/開心|心情/.test(text)) return "有人來看我我就超開心！你今天開心嗎？";
   if (/吃/.test(text)) return "我最喜歡吃飯時間了～記得吃飽飽喔 🍚";
   return ["啾？我聽不太懂，但我很喜歡你跟我說話～", "嗯嗯！我會記住的（應該啦）", "啾啾～要不要按一下『捏一下』？"][Math.floor(Math.random() * 3)];
 }
-function addMsg(text, who) {
-  const d = document.createElement("div"); d.className = "msg " + who; d.textContent = text;
-  $("#chat").appendChild(d); $("#chat").scrollTop = 1e9;
+/* 聊天用的小雞（不用 id，避免和小屋的暖暖衝突） */
+function miniChick(mood = "") {
+  const eyes = mood === "think"
+    ? `<path d="M30 40 q5 -4 10 0 M60 40 q5 -4 10 0" stroke="#5B4636" stroke-width="4" fill="none" stroke-linecap="round"/>`
+    : `<circle cx="35" cy="41" r="5" fill="#5B4636"/><circle cx="65" cy="41" r="5" fill="#5B4636"/><circle cx="37" cy="39" r="1.8" fill="#fff"/><circle cx="67" cy="39" r="1.8" fill="#fff"/>`;
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%">
+    <path d="M50 14 q-3 -12 6 -12 q5 1 2 6" stroke="#5B4636" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <circle cx="50" cy="52" r="40" fill="#FFE07A" stroke="#5B4636" stroke-width="4.5"/>
+    ${eyes}
+    <circle cx="25" cy="56" r="6.5" fill="#F4B6AE" opacity=".85"/><circle cx="75" cy="56" r="6.5" fill="#F4B6AE" opacity=".85"/>
+    <path d="M44 51 l6 6 l6 -6 z" fill="#E8913F" stroke="#5B4636" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
+}
+function setChatChick(mood, status) {
+  const c = $("#chatChick");
+  c.innerHTML = miniChick(mood);
+  c.classList.remove("hop", "think"); void c.offsetWidth;
+  if (mood) c.classList.add(mood);
+  if (status) $("#chatStatus").textContent = status;
+}
+function addMsg(text, who, tag = "") {
+  let el;
+  if (who === "bot") {
+    el = document.createElement("div"); el.className = "bot-row";
+    el.innerHTML = `<div class="avatar">${miniChick()}</div><div class="msg bot"></div>`;
+    const m = el.querySelector(".msg"); m.textContent = text;
+    if (tag) { const t = document.createElement("span"); t.className = "tag"; t.textContent = tag; m.appendChild(t); }
+  } else {
+    el = document.createElement("div"); el.className = "msg " + who; el.textContent = text;
+  }
+  $("#chat").appendChild(el); $("#chat").scrollTop = 1e9;
+  return el;
+}
+
+/* ---------- 串接 Gradio（暖暖的大腦） ---------- */
+const GRADIO_CDN = "https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js";
+const AI_TIMEOUT = 30000;       // 30 秒沒回就改用內建回覆
+let gClient = null, gUrl = "", aiState = "";   // aiState：ok / fail / ""（還沒試過）
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("逾時")), ms))]);
+async function gradioClient() {
+  const url = Prefs.get("gradio", "");
+  if (!url) return null;
+  if (gClient && gUrl === url) return gClient;
+  const { Client } = await import(GRADIO_CDN);
+  gClient = await withTimeout(Client.connect(url), AI_TIMEOUT); gUrl = url;
+  return gClient;
 }
 async function askGradio(text) {
-  const space = Prefs.get("gradio", "");
-  if (!space) return null;
+  if (!Prefs.get("gradio", "")) return null;
   try {
-    const { Client } = await import("https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js");
-    const app = await Client.connect(space);
+    const app = await gradioClient();
     const ctx = `[說話的人：${member(me).name}；家人狀態：${statusSummary()}]`;
-    const r = await app.predict("/chat", { message: ctx + "\n" + text });
-    return Array.isArray(r.data) ? String(r.data[0]) : String(r.data);
-  } catch (err) { console.warn("Gradio 失敗，改用內建回覆", err); return null; }
+    const r = await withTimeout(app.predict("/chat", { message: ctx + "\n" + text }), AI_TIMEOUT);
+    const reply = String(Array.isArray(r.data) ? r.data[0] : r.data || "").trim();
+    if (!reply) throw new Error("空白回覆");
+    aiState = "ok"; renderAIMode();
+    return reply;
+  } catch (err) {
+    console.warn("Gradio 失敗，改用內建回覆", err);
+    gClient = null; aiState = "fail"; renderAIMode();
+    return null;
+  }
 }
+let chatBusy = false;
 async function sendChat(text) {
-  text = text.trim(); if (!text) return;
+  text = text.trim(); if (!text || chatBusy) return;
+  chatBusy = true; $("#chatInput").disabled = $("#chatSend").disabled = true;
   addMsg(text, "me"); $("#chatInput").value = "";
+  const usingAI = !!Prefs.get("gradio", "");
+  let typing = null;
+  if (usingAI) {
+    setChatChick("think", "想一想…");
+    typing = document.createElement("div"); typing.className = "bot-row";
+    typing.innerHTML = `<div class="avatar">${miniChick("think")}</div><div class="msg bot"><span class="dots"><i></i><i></i><i></i></span></div>`;
+    $("#chat").appendChild(typing); $("#chat").scrollTop = 1e9;
+  }
   const r = await askGradio(text);
-  addMsg(r || localReply(text), "bot");
+  if (typing) typing.remove();
+  addMsg(r || localReply(text), "bot", usingAI && !r ? "（大腦暫時連不上，先用內建回覆）" : "");
+  setChatChick("hop", r ? "剛剛回你了！" : "在小屋裡等你說話");
+  hop();                         // 小屋裡的暖暖也蹦一下
+  chatBusy = false; $("#chatInput").disabled = $("#chatSend").disabled = false; $("#chatInput").focus();
   renderHome();
 }
 $("#chatSend").addEventListener("click", () => sendChat($("#chatInput").value));
 $("#chatInput").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) sendChat(e.target.value); });
 $("#quick").addEventListener("click", e => { if (e.target.tagName === "BUTTON") sendChat(e.target.textContent); });
 function renderAIMode() {
+  // 不顯示完整網址：拍 Demo 時網址外流，別人就能用你的 Groq 額度
   const s = Prefs.get("gradio", "");
-  $("#aiMode").textContent = s ? `🤖 已連到 Gradio：${s}（失敗時自動改用內建回覆）` : "🤖 目前是內建回覆（未連 Gradio）。到 ⚙️ 填入 Gradio 網址即可接上 LLM。";
+  $("#aiMode").textContent = !s ? "🤖 目前是內建回覆。到 ⚙️ 填入 Gradio 網址，暖暖就會用 AI 回答。"
+    : aiState === "ok" ? "🟢 暖暖的 AI 大腦已連上"
+    : aiState === "fail" ? "🔴 連不上 AI 大腦，先用內建回覆（Colab 還開著嗎？網址有沒有換新？）"
+    : "🟡 已設定 AI 大腦，傳一句話試試看";
 }
 
 /* ---------- 分頁 ---------- */
@@ -614,7 +696,15 @@ $("#pauseToggle").addEventListener("change", e => {
 });
 $("#bigToggle").addEventListener("change", e => { Prefs.set("big:" + me, e.target.checked); document.body.classList.toggle("big", e.target.checked); });
 $("#gradioInput").value = Prefs.get("gradio", "");
-$("#gradioInput").addEventListener("change", e => { Prefs.set("gradio", e.target.value.trim()); renderAIMode(); });
+$("#gradioInput").addEventListener("change", e => { Prefs.set("gradio", e.target.value.trim()); gClient = null; aiState = ""; renderAIMode(); });
+$("#testAI").addEventListener("click", async () => {
+  Prefs.set("gradio", $("#gradioInput").value.trim()); gClient = null; aiState = "";
+  if (!Prefs.get("gradio", "")) return toast("請先貼上 gradio.live 網址");
+  toast("連線中…");
+  try { await gradioClient(); aiState = "ok"; toast("🟢 連上了！到 💬 跟暖暖說話吧"); }
+  catch (err) { console.warn(err); aiState = "fail"; toast("🔴 連不上：確認 Colab 還在執行、網址是最新的"); }
+  renderAIMode();
+});
 $("#clearBtn").addEventListener("click", () => {
   if (!confirm("清除所有家人的紀錄？")) return;
   Store.save(Store.empty()); state = Store.load(); renderAll();
@@ -646,6 +736,7 @@ function openApp() {
   renderAll();
   reactToNew(true);
   if (!opened) { opened = true; if (!$("#bubble").classList.contains("show")) say(`啾～${member(me).name}來了！`); }
+  if (!$("#chatChick").innerHTML) setChatChick("", "在小屋裡等你說話");
   if (!$("#chat").children.length) addMsg(`啾！我是${PET}～想知道家人今天好不好，問我就對了！`, "bot");
 }
 Store.subscribe(() => { state = Store.load(); reactToNew(false); renderAll(); });
