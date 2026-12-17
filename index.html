@@ -252,6 +252,7 @@ body.paused .paused-note { display: block; }
     <div class="row"><span>🌙 暫停分享（不留腳印）</span><input type="checkbox" class="toggle" id="pauseToggle"></div>
     <div class="row"><span>🔠 大字模式</span><input type="checkbox" class="toggle" id="bigToggle"></div>
     <div class="row"><span>🤖 Gradio</span><span style="display:flex;gap:6px;width:62%"><input type="text" id="gradioInput" placeholder="gradio.live 網址或 帳號/Space" style="width:100%"><button class="small-btn" id="testAI">測試</button></span></div>
+    <div class="row"><span>☁️ 家庭同步</span><span id="syncInfo" style="text-align:right"></span></div>
     <div class="row"><span>🎬 Demo 工具</span><span>
       <button class="small-btn" id="seedBtn">放入示範資料</button>
       <button class="small-btn" id="clearBtn">清除</button></span></div>
@@ -305,19 +306,88 @@ const QUIZ = [
 ];
 
 /* =========================================================
-   資料層：目前用 localStorage（同一瀏覽器多分頁即時同步）
-   之後換 Firebase 只要改這個物件的 load / save / subscribe
+   資料層：兩種模式，對外介面相同（init / load / save / subscribe）
+   - 本機示範：localStorage，同一個瀏覽器的分頁之間同步（展覽、老師試玩用）
+   - 雲端同步：Firebase Firestore，不同手機之間同步（網址帶 ?home=家的代碼）
    ========================================================= */
+// 從 Firebase 主控台複製「網頁應用程式」的設定貼在這裡（這些值本來就會公開在網頁上，不是密碼）
+const FIREBASE_CONFIG = null;
+const FIREBASE_VERSION = "13.5.1";
 const KEY = "warmnest:v1";
-const Store = {
+const emptyState = () => ({ events: [], dining: {}, paused: {}, quiz: {} });
+
+const LocalStore = {
+  mode: "local",
+  async init() {},
   load() {
-    try { return JSON.parse(localStorage.getItem(KEY)) || this.empty(); }
-    catch { return this.empty(); }
+    try { return JSON.parse(localStorage.getItem(KEY)) || emptyState(); }
+    catch { return emptyState(); }
   },
-  empty() { return { events: [], dining: {}, paused: {}, quiz: {} }; },
+  empty: emptyState,
   save(s) { s.events = s.events.slice(-600); localStorage.setItem(KEY, JSON.stringify(s)); },
   subscribe(cb) { window.addEventListener("storage", e => { if (e.key === KEY) cb(); }); },
 };
+
+const CloudStore = {
+  mode: "cloud", cache: emptyState(), listeners: [], fs: null, ref: null, warned: false,
+  empty: emptyState,
+  async init() {
+    const base = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/`;
+    const { initializeApp } = await import(base + "firebase-app.js");
+    const fs = this.fs = await import(base + "firebase-firestore.js");
+    const db = fs.getFirestore(initializeApp(FIREBASE_CONFIG));
+    this.ref = fs.doc(db, "families", homeId);
+    await new Promise((resolve, reject) => {
+      let first = true;
+      fs.onSnapshot(this.ref, snap => {
+        this.cache = { ...emptyState(), ...(snap.data() || {}) };
+        if (first) {
+          first = false;
+          if (!snap.exists()) fs.setDoc(this.ref, emptyState()).then(resolve, reject);
+          else resolve();
+        } else this.listeners.forEach(cb => cb());
+      }, err => { if (first) { first = false; reject(err); } else console.warn("雲端同步中斷", err); });
+    });
+  },
+  load() { return structuredClone(this.cache); },
+  // 只寫入有變動的欄位，兩支手機同時按也不會互相蓋掉
+  save(s) {
+    const fs = this.fs, old = this.cache;
+    if (s.events.length > 700) s.events = s.events.slice(-500);   // 偶爾整理一次舊紀錄
+    const newIds = new Set(s.events.map(e => e.id)), oldIds = new Set(old.events.map(e => e.id));
+    let write;
+    if (old.events.some(e => !newIds.has(e.id))) {
+      write = fs.setDoc(this.ref, s);                    // 清除、示範資料、整理：整份覆蓋
+    } else {
+      const upd = {};
+      const added = s.events.filter(e => !oldIds.has(e.id));
+      if (added.length) upd.events = fs.arrayUnion(...added);
+      for (const k of ["dining", "paused", "quiz"]) {
+        const a = old[k] || {}, b = s[k] || {};
+        for (const id of new Set([...Object.keys(a), ...Object.keys(b)])) {
+          if (JSON.stringify(a[id]) !== JSON.stringify(b[id])) upd[`${k}.${id}`] = b[id] === undefined ? fs.deleteField() : b[id];
+        }
+      }
+      if (JSON.stringify(old.aiQuiz) !== JSON.stringify(s.aiQuiz)) upd.aiQuiz = s.aiQuiz === undefined ? fs.deleteField() : s.aiQuiz;
+      if (Object.keys(upd).length) write = fs.updateDoc(this.ref, upd);
+    }
+    this.cache = structuredClone(s);
+    if (write) write.catch(err => {
+      console.warn("寫入雲端失敗", err);
+      if (!this.warned) { this.warned = true; toast("☁️ 同步失敗，請檢查網路或 Firebase 規則"); }
+    });
+  },
+  subscribe(cb) { this.listeners.push(cb); },
+};
+
+// 家的代碼：網址的 ?home= 優先，記在這台裝置上，下次打開就不用再帶
+const homeId = (() => {
+  const p = new URLSearchParams(location.search).get("home");
+  if (p) localStorage.setItem("warmnest:home", p);
+  return p || localStorage.getItem("warmnest:home") || "";
+})();
+let Store = FIREBASE_CONFIG && homeId ? CloudStore : LocalStore;
+let syncError = "";
 const Prefs = { // 每台裝置自己的偏好，不同步
   get(k, d) { const v = localStorage.getItem("warmnest:pref:" + k); return v === null ? d : JSON.parse(v); },
   set(k, v) { localStorage.setItem("warmnest:pref:" + k, JSON.stringify(v)); },
@@ -748,6 +818,7 @@ $("#clearBtn").addEventListener("click", () => {
   Store.save(Store.empty()); state = Store.load(); renderAll();
 });
 $("#seedBtn").addEventListener("click", () => {   // 讓 Demo 影片一開始就有「腳印」與「成長」
+  if (Store.mode === "cloud" && !confirm("示範資料會覆蓋全家的雲端紀錄，確定嗎？")) return;
   const s = Store.empty(), H = 3600e3, D = 24 * H, t = now();
   for (let d = 4; d >= 1; d--) FAMILY.forEach((f, i) => {
     s.events.push({ id: "s" + d + i, who: f.id, type: ["morning", "ate", "home", "sleep"][(d + i) % 4], at: t - d * D + i * H });
@@ -777,11 +848,51 @@ function openApp() {
   if (!$("#chatChick").innerHTML) setChatChick("", "在小屋裡等你說話");
   if (!$("#chat").children.length) addMsg(`啾！我是${PET}～想知道家人今天好不好，問我就對了！`, "bot");
 }
-Store.subscribe(() => { state = Store.load(); reactToNew(false); renderAll(); });
-setInterval(renderAll, 60000);   // 腳印每分鐘變淡一點
+/* ---------- 家庭同步的設定畫面 ---------- */
+function renderSync() {
+  const el = $("#syncInfo");
+  const invite = `${location.origin}${location.pathname}?home=${homeId}`;
+  if (Store.mode === "cloud") {
+    el.innerHTML = `🟢 雲端同步中<br><button class="small-btn" id="copyInvite">複製邀請連結</button> <button class="small-btn" id="leaveHome">改回本機</button>`;
+    $("#copyInvite").onclick = async () => {
+      try { await navigator.clipboard.writeText(invite); toast("已複製！傳給家人，打開後選自己的身分就好"); }
+      catch { prompt("複製這個連結傳給家人：", invite); }
+    };
+  } else if (FIREBASE_CONFIG) {
+    el.innerHTML = (syncError ? `🔴 雲端連不上，先用本機<br>` : `本機示範（只在這台電腦）<br>`) +
+      `<button class="small-btn" id="newHome">建立我們家</button>` + (homeId ? ` <button class="small-btn" id="leaveHome">改回本機</button>` : "");
+    $("#newHome").onclick = () => {
+      if (!confirm("建立一個新的家？之後把邀請連結傳給家人就能一起養暖暖。")) return;
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(15)), b => b.toString(36).padStart(2, "0")).join("").slice(0, 24);
+      location.href = `${location.pathname}?home=${id}`;
+    };
+  } else {
+    el.textContent = "本機示範（尚未設定 Firebase）";
+  }
+  const leave = $("#leaveHome");
+  if (leave) leave.onclick = () => {
+    if (!confirm("這台裝置改回本機示範？（雲端資料不會被刪除，用邀請連結可以再回來）")) return;
+    localStorage.removeItem("warmnest:home"); location.href = location.pathname;
+  };
+}
 
-if (me && FAMILY.some(f => f.id === me)) setMe(me), openApp();
-else { $("#settings").style.display = "none"; $("#modal").classList.add("on"); }
+/* ---------- 開始 ---------- */
+(async () => {
+  try {
+    await Store.init();
+  } catch (err) {
+    console.warn("雲端同步連不上，改用本機模式", err);
+    syncError = String(err && err.message || err);
+    Store = LocalStore;
+    setTimeout(() => toast("☁️ 雲端同步連不上，先用本機模式"), 300);
+  }
+  state = Store.load();
+  Store.subscribe(() => { state = Store.load(); reactToNew(false); renderAll(); });
+  setInterval(renderAll, 60000);   // 腳印每分鐘變淡一點
+  renderSync();
+  if (me && FAMILY.some(f => f.id === me)) setMe(me), openApp();
+  else { $("#settings").style.display = "none"; $("#modal").classList.add("on"); }
+})();
 </script>
 </body>
 </html>

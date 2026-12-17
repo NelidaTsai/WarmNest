@@ -40,9 +40,12 @@
 4. 共享資料只能透過 `Store.load()`／`Store.save()` 存取，不可以直接讀寫 localStorage
 
 ## 資料層
-- 目前 `Store` 用 localStorage，同一個瀏覽器的多個分頁會即時同步（用 `?who=me`、`?who=mom` 開兩個分頁模擬兩個家）
-- 換 Firebase 時只改 `Store` 的 `load`／`save`／`subscribe`，其他程式不動
+- `Store` 有兩種模式，介面相同（`init` / `load` / `save` / `subscribe`）：
+  - `LocalStore`：localStorage，同一瀏覽器的分頁之間同步（`?who=me`、`?who=mom` 模擬兩個家）。展覽和老師試玩用這個
+  - `CloudStore`：Firebase Firestore，`FIREBASE_CONFIG` 有設定且網址帶 `?home=家的代碼` 時啟用；連不上就自動退回本機模式
+- 雲端寫入只送有變動的欄位（新事件用 `arrayUnion`，其他用 `dining.mom` 這種欄位路徑），避免兩支手機同時操作互相覆蓋
 - 事件格式：`{ id, who, type, at }`，`type` 是 `ACTIONS` 的 key 或 `pinch`、`dining`
+- 共享資料只能透過 `Store.load()`／`Store.save()` 存取。新增共享欄位時，要同時改 `CloudStore.save` 的差異比對和 `docs/Firebase設定.md` 的安全規則
 
 ## 暖暖人設（改 `gradio/persona.txt` 時）
 - 每條規則都要能在 `docs/暖暖人設.md` 第 1 節找到理由；新增規則就同步補上
