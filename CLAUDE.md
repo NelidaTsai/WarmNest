@@ -17,7 +17,9 @@
   - 底色 `--bg #FFFBEA`、輔底 `--bg2 #FFF3C4`、邊線 `--line #FBE7A6`、卡片 `--card #FFFEF8`
   - 文字 `--text #5B4636`、主強調 `--accent #E8913F`、次強調 `--accent2 #F5C36B`
   - 點綴粉 `--pink #F4B6AE`、點綴綠 `--green #A8C98F`、暖暖身體 `--chick #FFE07A`
-- 圓角大（卡片 22px、按鈕 18px），邊框 2px，不要用陰影，也不要用深色背景
+  - 手繪房間風格（v2 介面）：描邊 `--ink #7A5A43`、圓按鈕與膠囊 `--cream #FFF8EA`、牆 `--wall`、地板 `--floor`、精神條 `--blue #A9CBEE`
+  - 例外：SVG 插圖（房間背景、暖暖、圖示）可以直接寫色碼，但要是同一組柔和色
+- 風格參考「手繪粉彩寵物遊戲」：全螢幕房間場景＋棕色手繪描邊（2.5–3px）、圓角膠囊與大圓按鈕；只用很淡的下方實色陰影（`0 3px 0`），不要用模糊陰影，也不要用深色背景
 - 文案：繁體中文，暖暖用呆萌第一人稱（「啾～」），不說教、不責備、不比較家人
 
 ## 設計原則（每個功能都要對得回去）
@@ -28,14 +30,19 @@
 
 ## 怎麼改常見的東西
 - **家庭成員**：改 `<script>` 最上面的 `FAMILY`（`id` 不可重複；`elder: true` 預設大字）
-- **新增狀態按鈕**：在 `ACTIONS` 加一筆（`label` 用在腳印、`news` 用在通知家人、`say` 是暖暖對按的人說的話），再在 `.btns` 加 `<button class="btn" data-act="新id">`
+- **新增狀態按鈕**：在 `ACTIONS` 加一筆（`label` 用在腳印、`news` 用在通知家人、`say` 是暖暖對按的人說的話），再在 `.actions` 加一顆 `.act` 按鈕（見下方「畫面結構」）
 - **回憶題庫**：AI 出題讀 `gradio/memories.json`；`index.html` 裡的 `MEMORIES`＋`QUIZ` 只是沒接上 AI 時的備用題庫。題目必須能在回憶原文找到答案
 - **AI 產生的文字**放進畫面時一律經過 `esc()`，不可以直接塞進 innerHTML
 - **成長階段**：`STAGES`。「全家到齊才長大」是遊戲機制，不是文獻結論，報告裡不要寫成研究發現
 
-## 新增場景（分頁）的格式
-1. 在 `.app` 內加 `<section class="page" id="page-xxx">`
-2. 在 `nav .inner` 加 `<button data-page="xxx"><i>emoji</i>名稱</button>`（最多 5 個分頁）
+## 畫面結構（v2 介面）
+- 主畫面就是小屋 `#room`：左上等級膠囊（成長階段＋到齊進度）、右上全家計數（到齊天數、今天的捏捏）、暖暖頭上的想法泡泡（飽足／心情／精神三條，是**全家一起照顧的結果**，不顯示是誰沒做）、地毯上的家人腳印、下方 5 顆圓按鈕
+- 右側圖示打開「抽屜」（`.sheet`）：回憶問答、餐桌、聊天；🎁 只在「你不在的時候家人來過」時出現
+- 新增狀態按鈕：在 `.actions` 加 `<button class="act" data-act="新id"><svg…/>名稱</button>`（最多 5 顆，長輩手機才按得到）
+
+## 新增場景（抽屜）的格式
+1. 在 `.app` 內加 `<div class="sheet" id="sheet-xxx"><div class="panel">`，裡面放 `.head`（含 `<button class="close" data-close>`）和 `.body`
+2. 在 `.side` 加 `<button class="icon-btn" data-open="xxx"><svg…/><i class="dot"></i><span>名稱</span></button>`（右側最多 4 個）
 3. 寫 `renderXxx()`，並加進 `renderAll()`
 4. 共享資料只能透過 `Store.load()`／`Store.save()` 存取，不可以直接讀寫 localStorage
 
