@@ -1,0 +1,50 @@
+# 暖窩 WarmNest：專案規則
+
+全家一起養的 AI 小寵物「暖暖」。純軟體的 awareness system，讓遠距家人不用打電話也知道彼此還好。
+作者：Nelida（AI 課程期末專案）
+
+## 檔案結構
+- `index.html`：整個前端（HTML＋CSS＋JS 都在這一個檔案），部署在 GitHub Pages
+- `fonts/`：源柔ゴシック P（`GenJyuuGothic-P-Regular.ttf`、`GenJyuuGothic-P-Bold.ttf`，SIL OFL），要一起上傳
+- `docs/開發紀錄.md`：每次改動的設計決定、遇到的問題與解法（期末「專案反思」的素材）
+- `gradio/`（之後新增）：暖暖聊天、回憶問答 RAG，API 金鑰只放在 Hugging Face Space 的 Secrets
+
+## 風格
+- 色票只能用這些（已寫成 CSS 變數，不要另外寫死色碼）：
+  - 底色 `--bg #FFFBEA`、輔底 `--bg2 #FFF3C4`、邊線 `--line #FBE7A6`、卡片 `--card #FFFEF8`
+  - 文字 `--text #5B4636`、主強調 `--accent #E8913F`、次強調 `--accent2 #F5C36B`
+  - 點綴粉 `--pink #F4B6AE`、點綴綠 `--green #A8C98F`、暖暖身體 `--chick #FFE07A`
+- 圓角大（卡片 22px、按鈕 18px），邊框 2px，不要用陰影，也不要用深色背景
+- 文案：繁體中文，暖暖用呆萌第一人稱（「啾～」），不說教、不責備、不比較家人
+
+## 設計原則（每個功能都要對得回去）
+1. **被動優先**：打開 App 就是一個訊號（`open` 事件，30 分鐘內只記一次）
+2. **只分享抽象狀態**：不做定位、不傳影像；「暫停分享」時不留腳印
+3. **對稱**：每個人看到的畫面一樣，腳印列表也包含自己
+4. **低門檻**：長輩（`elder: true`）預設大字模式，主要操作只需按大按鈕
+
+## 怎麼改常見的東西
+- **家庭成員**：改 `<script>` 最上面的 `FAMILY`（`id` 不可重複；`elder: true` 預設大字）
+- **新增狀態按鈕**：在 `ACTIONS` 加一筆（`label` 用在腳印、`news` 用在通知家人、`say` 是暖暖對按的人說的話），再在 `.btns` 加 `<button class="btn" data-act="新id">`
+- **回憶題庫**：`MEMORIES`（回憶原文）＋`QUIZ`（題目要用 `mem` 對回出處）。題目必須能在回憶原文找到答案
+- **成長階段**：`STAGES`。「全家到齊才長大」是遊戲機制，不是文獻結論，報告裡不要寫成研究發現
+
+## 新增場景（分頁）的格式
+1. 在 `.app` 內加 `<section class="page" id="page-xxx">`
+2. 在 `nav .inner` 加 `<button data-page="xxx"><i>emoji</i>名稱</button>`（最多 5 個分頁）
+3. 寫 `renderXxx()`，並加進 `renderAll()`
+4. 共享資料只能透過 `Store.load()`／`Store.save()` 存取，不可以直接讀寫 localStorage
+
+## 資料層
+- 目前 `Store` 用 localStorage，同一個瀏覽器的多個分頁會即時同步（用 `?who=me`、`?who=mom` 開兩個分頁模擬兩個家）
+- 換 Firebase 時只改 `Store` 的 `load`／`save`／`subscribe`，其他程式不動
+- 事件格式：`{ id, who, type, at }`，`type` 是 `ACTIONS` 的 key 或 `pinch`、`dining`
+
+## 研究引用規則
+- 只引用 LLM Wiki 裡 6 篇文獻已有的內容與數字，不要補沒有依據的數字
+- FamilyAware（Khan et al., 2010）的對象是**同住夫妻**，不可以寫成遠距家庭研究
+- WhisperCup 的杯面是「凸起」（bulges）；DIS '24 的設計維度是 4 個（Activity、Solitude、Synchronicity、Spontaneity）
+
+## 每次修改後
+- 用 `?who=me` 和 `?who=mom` 兩個分頁測試：按按鈕 → 另一個分頁的暖暖會蹦一下；捏一下 → 冒愛心
+- 在 `docs/開發紀錄.md` 新增一筆：做了什麼、對應哪篇研究或原則、遇到的問題與解法

@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFBEA">
+<title>暖窩 WarmNest</title>
+<style>
+/* 字型：源柔ゴシック P（SIL OFL）。把 ttf 放在 fonts/ 即可；沒有就退回系統字型 */
+@font-face { font-family: "GenJyuuGothic P"; src: url("fonts/GenJyuuGothic-P-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "GenJyuuGothic P"; src: url("fonts/GenJyuuGothic-P-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+
+:root {
+  --bg: #FFFBEA; --bg2: #FFF3C4; --line: #FBE7A6;
+  --text: #5B4636; --muted: #9A8574;
+  --accent: #E8913F; --accent2: #F5C36B;
+  --card: #FFFEF8; --pink: #F4B6AE; --green: #A8C98F;
+  --chick: #FFE07A;
+  --radius: 22px;
+  --fs: 16px;
+}
+body.big { --fs: 20px; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: "GenJyuuGothic P", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  font-size: var(--fs); color: var(--text); background: var(--bg);
+  background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 22px 22px;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+.app { max-width: 480px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; padding: 14px 16px calc(92px + env(safe-area-inset-bottom)); }
+
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+header h1 { font-size: 1.25em; margin: 0; letter-spacing: .02em; }
+header h1 small { font-size: .62em; color: var(--muted); font-weight: 400; margin-left: 4px; }
+.who-chip { background: var(--card); border: 2px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: .9em; }
+.who-chip b { color: var(--accent); }
+
+.card { background: var(--card); border: 2px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px; }
+.muted { color: var(--muted); font-size: .88em; }
+
+/* ---------- 小屋 ---------- */
+.room { position: relative; height: 260px; border-radius: var(--radius); background: linear-gradient(#FFF3C4 0 68%, #FBE7A6 68% 100%); border: 2px solid var(--line); overflow: hidden; margin-bottom: 12px; }
+.room.night { background: linear-gradient(#E9E2F2 0 68%, #E6DCC8 68% 100%); }
+.room .window { position: absolute; top: 22px; left: 22px; width: 62px; height: 52px; border: 3px solid var(--text); border-radius: 10px; background: #CFE8F5; }
+.room.night .window { background: #44507A; }
+.room .window::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 3px solid var(--text); }
+.room .sun { position: absolute; top: 8px; left: 8px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent2); }
+.room.night .sun { background: #FFF3C4; box-shadow: -5px 0 0 0 #44507A inset; }
+.chick-wrap { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); width: 150px; height: 150px; }
+.chick-wrap svg { width: 100%; height: 100%; overflow: visible; }
+.chick { transform-origin: 50% 100%; animation: idle 3.2s ease-in-out infinite; }
+@keyframes idle { 0%,100% { transform: scale(1,1); } 50% { transform: scale(1.03,.97); } }
+.chick.hop { animation: hop .6s cubic-bezier(.3,1.6,.5,1) 2; }
+@keyframes hop { 0%,100% { transform: translateY(0) scale(1,1); } 30% { transform: translateY(-34px) scale(.95,1.06); } 60% { transform: translateY(0) scale(1.08,.92); } }
+.bubble { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); max-width: 82%; background: #fff; border: 2px solid var(--text); border-radius: 16px; padding: 8px 12px; font-size: .92em; text-align: center; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 3; }
+.bubble.show { opacity: 1; }
+.bubble::after { content: ""; position: absolute; bottom: -9px; left: 50%; margin-left: -8px; border: 8px solid transparent; border-top-color: var(--text); border-bottom: 0; }
+.zzz { position: absolute; right: 26%; top: 70px; font-weight: 700; color: var(--muted); display: none; animation: zzz 2.4s ease-in-out infinite; }
+.room.sleeping .zzz { display: block; }
+@keyframes zzz { 0% { opacity: 0; transform: translateY(8px); } 50% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
+.prints { position: absolute; left: 0; right: 0; bottom: 6px; height: 34px; }
+.print { position: absolute; bottom: 4px; font-size: 18px; transition: opacity 1s; }
+.heart { position: absolute; font-size: 26px; pointer-events: none; animation: float 1.6s ease-out forwards; z-index: 4; }
+@keyframes float { 0% { opacity: 0; transform: translate(0,0) scale(.4); } 20% { opacity: 1; transform: translate(0,-10px) scale(1.1); } 100% { opacity: 0; transform: translate(var(--dx), -150px) scale(.9); } }
+
+.grow { display: flex; align-items: center; gap: 10px; }
+.grow .bar { flex: 1; height: 12px; border-radius: 99px; background: var(--bg2); overflow: hidden; }
+.grow .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent2), var(--accent)); border-radius: 99px; transition: width .6s; }
+.dots { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.dot { font-size: .82em; padding: 2px 10px; border-radius: 99px; border: 2px dashed var(--line); color: var(--muted); }
+.dot.on { border-style: solid; border-color: var(--accent2); background: var(--bg2); color: var(--text); }
+
+.trace { list-style: none; margin: 0; padding: 0; }
+.trace li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); transition: opacity .6s; }
+.trace li:last-child { border-bottom: 0; }
+.trace .t { margin-left: auto; font-size: .82em; color: var(--muted); white-space: nowrap; }
+
+.btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.btn { background: var(--bg2); border: 2px solid var(--line); border-radius: 18px; padding: 14px 8px; font-weight: 700; font-size: 1.02em; transition: transform .1s, background .2s; }
+.btn:active { transform: scale(.96); }
+.btn.done { background: #F2F7EC; border-color: var(--green); }
+body.big .btn { padding: 20px 8px; }
+.pinch { width: 100%; background: #FDE5E1; border: 2px solid var(--pink); border-radius: 18px; padding: 16px; font-weight: 700; font-size: 1.08em; position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; }
+.pinch .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--pink); opacity: .55; }
+.pinch span { position: relative; }
+
+/* ---------- 餐桌 ---------- */
+.table-scene { position: relative; height: 300px; }
+.table { position: absolute; left: 50%; top: 50%; width: 190px; height: 92px; transform: translate(-50%,-50%); background: var(--accent2); border: 3px solid var(--text); border-radius: 22px; display: grid; place-items: center; font-size: 28px; }
+.seat { position: absolute; width: 74px; text-align: center; font-size: .82em; }
+.seat .c { width: 50px; height: 50px; margin: 0 auto 2px; border-radius: 50%; border: 3px dashed var(--muted); display: grid; place-items: center; font-size: 24px; background: transparent; transition: all .3s; }
+.seat.on .c { border: 3px solid var(--text); background: var(--chick); animation: hop .6s 1; }
+.seat small { display: block; color: var(--muted); font-size: .9em; }
+
+/* ---------- 問答 ---------- */
+.q h3 { margin: 0 0 10px; font-size: 1.05em; }
+.opt { display: block; width: 100%; text-align: center; background: var(--bg2); border: 2px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 8px; }
+.opt.right { background: #EAF4E2; border-color: var(--green); }
+.opt.wrong { background: #FDE5E1; border-color: var(--pink); }
+.unlock { background: var(--bg2); border-radius: 14px; padding: 10px 12px; margin-top: 4px; }
+.src { font-size: .8em; color: var(--muted); margin-top: 6px; }
+
+/* ---------- 聊天 ---------- */
+.chat { display: flex; flex-direction: column; gap: 8px; max-height: 52vh; overflow-y: auto; padding-right: 2px; }
+.msg { max-width: 82%; padding: 9px 13px; border-radius: 16px; line-height: 1.5; }
+.msg.bot { background: var(--bg2); align-self: flex-start; border-bottom-left-radius: 4px; }
+.msg.me { background: #fff; border: 2px solid var(--line); align-self: flex-end; border-bottom-right-radius: 4px; }
+.chat-in { display: flex; gap: 8px; margin-top: 10px; }
+.chat-in input { flex: 1; font: inherit; color: inherit; padding: 12px 14px; border-radius: 14px; border: 2px solid var(--line); background: #fff; outline: none; }
+.chat-in input:focus { border-color: var(--accent2); }
+.chat-in button { border: 0; background: var(--accent); color: #fff; border-radius: 14px; padding: 0 16px; font-weight: 700; }
+.quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.quick button { background: var(--card); border: 2px solid var(--line); border-radius: 99px; padding: 5px 12px; font-size: .88em; }
+
+/* ---------- 底部分頁 ---------- */
+nav { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 2px solid var(--line); display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
+nav .inner { display: flex; width: 100%; max-width: 480px; }
+nav button { flex: 1; background: none; border: 0; padding: 10px 0 12px; font-size: .82em; color: var(--muted); }
+nav button i { display: block; font-style: normal; font-size: 1.5em; line-height: 1.3; }
+nav button.on { color: var(--accent); font-weight: 700; }
+.page { display: none; }
+.page.on { display: block; }
+
+/* ---------- 選身分／設定 ---------- */
+.modal { position: fixed; inset: 0; background: rgba(91,70,54,.28); display: none; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
+.modal.on { display: flex; }
+.modal .card { width: 100%; max-width: 420px; max-height: 90vh; overflow-y: auto; }
+.modal h2 { margin: 0 0 6px; font-size: 1.15em; }
+.pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+.pick button { background: var(--bg2); border: 2px solid var(--line); border-radius: 16px; padding: 14px 4px; font-weight: 700; }
+.pick button i { display: block; font-style: normal; font-size: 28px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.row:last-child { border: 0; }
+.row input[type=text] { font: inherit; width: 58%; padding: 6px 10px; border: 2px solid var(--line); border-radius: 10px; }
+.small-btn { background: var(--bg2); border: 2px solid var(--line); border-radius: 12px; padding: 6px 12px; font-size: .9em; }
+.toggle { appearance: none; width: 46px; height: 26px; border-radius: 99px; background: var(--line); position: relative; cursor: pointer; transition: background .2s; flex: none; }
+.toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .2s; }
+.toggle:checked { background: var(--accent); }
+.toggle:checked::after { left: 23px; }
+.paused-note { background: #EEF0F6; border: 2px dashed #C9CDE0; border-radius: 14px; padding: 8px 12px; margin-bottom: 10px; font-size: .9em; display: none; }
+body.paused .paused-note { display: block; }
+.toast { position: fixed; left: 50%; top: 14px; transform: translate(-50%, -160%); background: var(--text); color: #fff; padding: 10px 16px; border-radius: 14px; z-index: 30; transition: transform .3s; font-size: .92em; max-width: 90%; text-align: center; }
+.toast.on { transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>暖窩<small>WarmNest</small></h1>
+    <button class="who-chip" id="whoChip" aria-label="切換身分與設定">我是 <b id="whoName">—</b> ⚙️</button>
+  </header>
+
+  <!-- A｜寵物小屋 -->
+  <section class="page on" id="page-home">
+    <div class="paused-note">🌙 你目前「暫停分享」中：你的動作不會留下腳印，家人只會看到你在休息。</div>
+    <div class="room" id="room">
+      <div class="sun"></div>
+      <div class="window"></div>
+      <div class="bubble" id="bubble"></div>
+      <div class="zzz">Z z z</div>
+      <div class="chick-wrap" id="chickWrap"></div>
+      <div class="prints" id="prints"></div>
+    </div>
+
+    <div class="card">
+      <div class="grow">
+        <b id="stageName">小雞寶寶</b>
+        <div class="bar"><i id="growBar"></i></div>
+        <span class="muted" id="growText"></span>
+      </div>
+      <div class="dots" id="todayDots"></div>
+    </div>
+
+    <div class="card">
+      <ul class="trace" id="trace"></ul>
+    </div>
+
+    <div class="btns">
+      <button class="btn" data-act="morning">☀️ 早安</button>
+      <button class="btn" data-act="ate">🍚 吃飽了</button>
+      <button class="btn" data-act="home">🏠 到家了</button>
+      <button class="btn" data-act="sleep">🌙 要睡了</button>
+    </div>
+    <button class="pinch" id="pinch"><div class="fill" id="pinchFill"></div><span>💗 按住，捏大家一下</span></button>
+  </section>
+
+  <!-- B｜虛擬餐桌 -->
+  <section class="page" id="page-table">
+    <div class="card">
+      <div class="table-scene" id="tableScene"><div class="table">🍲</div></div>
+      <div id="tableMsg" style="text-align:center;margin-top:6px"></div>
+    </div>
+    <button class="btn" id="eatBtn" style="width:100%">🍚 我在吃飯（入座）</button>
+    <p class="muted" style="text-align:center">入座 40 分鐘後會自動離席；實線座位＝正在吃，虛線＝還沒來，下面的小字是時鐘痕跡。</p>
+  </section>
+
+  <!-- C｜每週回憶問答 -->
+  <section class="page" id="page-quiz">
+    <div class="card"><b>🎲 本週家庭回憶問答</b><div class="muted" id="quizWeek"></div></div>
+    <div id="quiz"></div>
+  </section>
+
+  <!-- AI｜暖暖聊天 -->
+  <section class="page" id="page-chat">
+    <div class="card">
+      <div class="chat" id="chat"></div>
+      <div class="chat-in">
+        <input id="chatInput" placeholder="跟暖暖說話…" autocomplete="off">
+        <button id="chatSend">送出</button>
+      </div>
+      <div class="quick" id="quick">
+        <button>家人今天還好嗎？</button>
+        <button>幫我跟大家說晚安</button>
+        <button>你今天開心嗎？</button>
+      </div>
+      <div class="src" id="aiMode"></div>
+    </div>
+  </section>
+</div>
+
+<nav><div class="inner">
+  <button class="on" data-page="home"><i>🏠</i>小屋</button>
+  <button data-page="table"><i>🍽️</i>餐桌</button>
+  <button data-page="quiz"><i>🎲</i>回憶</button>
+  <button data-page="chat"><i>💬</i>暖暖</button>
+</div></nav>
+
+<!-- 選身分／設定 -->
+<div class="modal" id="modal"><div class="card">
+  <h2>你是家裡的誰？</h2>
+  <div class="muted">在兩個瀏覽器分頁選不同身分，就能模擬兩個家（Demo 用）。</div>
+  <div class="pick" id="pick"></div>
+  <div id="settings">
+    <div class="row"><span>🌙 暫停分享（不留腳印）</span><input type="checkbox" class="toggle" id="pauseToggle"></div>
+    <div class="row"><span>🔠 大字模式</span><input type="checkbox" class="toggle" id="bigToggle"></div>
+    <div class="row"><span>🤖 Gradio Space</span><input type="text" id="gradioInput" placeholder="帳號/space 名稱"></div>
+    <div class="row"><span>🎬 Demo 工具</span><span>
+      <button class="small-btn" id="seedBtn">放入示範資料</button>
+      <button class="small-btn" id="clearBtn">清除</button></span></div>
+    <div style="text-align:right;margin-top:10px"><button class="small-btn" id="closeModal">完成</button></div>
+  </div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   設定區：家庭成員、題庫在這裡改（詳見 CLAUDE.md）
+   ========================================================= */
+const FAMILY = [
+  { id: "me",  name: "Nelida", icon: "🧑‍🎓", elder: false },
+  { id: "mom", name: "媽媽", icon: "👩",   elder: true  },
+  { id: "dad", name: "爸爸", icon: "👨",   elder: true  },
+];
+const PET = "暖暖";
+const DINING_MINUTES = 40;          // 入座多久後自動離席
+const STAGES = [                    // 「全家到齊」的天數 → 成長階段（遊戲機制，不是文獻結論）
+  { days: 0, name: "小雞寶寶", scale: .82 },
+  { days: 2, name: "小雞",     scale: .95 },
+  { days: 5, name: "戴花小雞", scale: 1.05, flower: true },
+];
+const ACTIONS = {
+  open:    { label: "來看過我",   news: "來看我了", say: "啾～你來了！" },
+  morning: { label: "叫我起床",   news: "起床了，跟我說早安", say: "啾！早安～今天也要好好的喔" },
+  ate:     { label: "餵過我",     news: "吃飽了，順便餵了我", say: "嗯嗯好好吃！你也吃飽了嗎～" },
+  home:    { label: "陪我玩",     news: "到家了，陪我玩了一下", say: "歡迎回家！我在門口等你耶" },
+  sleep:   { label: "幫我蓋被子", news: "要睡了，幫我蓋好被子", say: "晚安～天氣冷要蓋好被子喔" },
+  pinch:   { label: "捏了大家一下", say: "" },
+  dining:  { label: "在餐桌吃飯", say: "我也來坐！" },
+};
+
+/* 家庭回憶庫（先手動整理；之後換成 Gradio 的 RAG 出題） */
+const MEMORIES = [
+  { id: "m1", by: "媽媽", text: "滷肉要先把五花肉煎出油，再加醬油、冰糖和八角，水煮蛋最後才放，蛋才不會太鹹。" },
+  { id: "m2", by: "爸爸", text: "我們家第一台車是二手的白色喜美，載全家去墾丁那次在半路拋錨。" },
+  { id: "m3", by: "媽媽", text: "小時候你發燒，我都煮稀飯配肉鬆和蔭瓜。" },
+  { id: "m4", by: "爸爸", text: "除夕一定要吃長年菜，代表長長久久。" },
+  { id: "m5", by: "媽媽", text: "番茄炒蛋要先炒蛋盛起來，番茄炒軟加一點糖，再把蛋倒回去。" },
+  { id: "m6", by: "爸爸", text: "你國小第一次騎腳踏車，是在河堤上學會的，摔了三次。" },
+];
+const QUIZ = [
+  { mem: "m1", q: "媽媽的滷肉，最後一步要加什麼？", opts: ["冰糖", "水煮蛋", "八角"], ans: 1, unlock: "🎙️ 媽媽說：「蛋要最後放才不會太鹹喔」" },
+  { mem: "m2", q: "我們家第一台車是什麼顏色？",     opts: ["白色", "紅色", "銀色"], ans: 0, unlock: "📷 解鎖照片：墾丁拋錨那天的合照" },
+  { mem: "m3", q: "小時候發燒，媽媽會煮什麼？",     opts: ["雞湯麵", "稀飯配肉鬆", "薑母鴨"], ans: 1, unlock: "🎙️ 媽媽說：「生病就是要吃清淡的」" },
+  { mem: "m4", q: "除夕一定要吃的菜是？",           opts: ["長年菜", "佛跳牆", "烏魚子"], ans: 0, unlock: "🎙️ 爸爸說：「長年菜代表長長久久」" },
+  { mem: "m5", q: "番茄炒蛋，媽媽會先炒哪一個？",   opts: ["番茄", "蛋", "一起下鍋"], ans: 1, unlock: "🎙️ 媽媽說：「蛋先炒才會滑嫩」" },
+  { mem: "m6", q: "第一次學會騎腳踏車是在哪裡？",   opts: ["學校操場", "河堤", "公園"], ans: 1, unlock: "📷 解鎖照片：河堤上的小腳踏車" },
+];
+
+/* =========================================================
+   資料層：目前用 localStorage（同一瀏覽器多分頁即時同步）
+   之後換 Firebase 只要改這個物件的 load / save / subscribe
+   ========================================================= */
+const KEY = "warmnest:v1";
+const Store = {
+  load() {
+    try { return JSON.parse(localStorage.getItem(KEY)) || this.empty(); }
+    catch { return this.empty(); }
+  },
+  empty() { return { events: [], dining: {}, paused: {}, quiz: {} }; },
+  save(s) { s.events = s.events.slice(-600); localStorage.setItem(KEY, JSON.stringify(s)); },
+  subscribe(cb) { window.addEventListener("storage", e => { if (e.key === KEY) cb(); }); },
+};
+const Prefs = { // 每台裝置自己的偏好，不同步
+  get(k, d) { const v = localStorage.getItem("warmnest:pref:" + k); return v === null ? d : JSON.parse(v); },
+  set(k, v) { localStorage.setItem("warmnest:pref:" + k, JSON.stringify(v)); },
+};
+
+let state = Store.load();
+let me = new URLSearchParams(location.search).get("who") || sessionStorage.getItem("warmnest:who");
+const $ = s => document.querySelector(s);
+const member = id => FAMILY.find(f => f.id === id) || { name: "?", icon: "🐣" };
+const now = () => Date.now();
+
+function addEvent(type, extra = {}) {
+  state = Store.load();
+  if (state.paused[me] && type !== "pinch") return null;     // 暫停分享時不留腳印（捏一下是主動行為，仍可送）
+  const ev = { id: Math.random().toString(36).slice(2, 9), who: me, type, at: now(), ...extra };
+  state.events.push(ev);
+  Store.save(state);
+  markSeen(ev.at);
+  return ev;
+}
+
+/* ---------- 時間工具 ---------- */
+function ago(t) {
+  const m = Math.floor((now() - t) / 60000);
+  if (m < 1) return "剛剛";
+  if (m < 60) return m + " 分鐘前";
+  const h = Math.floor(m / 60);
+  if (h < 24) return h + " 小時前";
+  const d = Math.floor(h / 24);
+  return d === 1 ? "昨天" : d + " 天前";
+}
+const dayKey = t => { const d = new Date(t); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
+const fade = t => Math.max(.28, 1 - (now() - t) / (24 * 3600e3) * .72);   // 腳印 24 小時內從 1 淡到 0.28
+
+/* ---------- 暖暖（SVG） ---------- */
+function chickSVG(stage, asleep) {
+  const eyes = asleep
+    ? `<path d="M48 70 q6 5 12 0 M80 70 q6 5 12 0" stroke="#5B4636" stroke-width="4" fill="none" stroke-linecap="round"/>`
+    : `<circle cx="54" cy="68" r="6" fill="#5B4636"/><circle cx="86" cy="68" r="6" fill="#5B4636"/><circle cx="56" cy="66" r="2" fill="#fff"/><circle cx="88" cy="66" r="2" fill="#fff"/>`;
+  const flower = stage.flower
+    ? `<g transform="translate(96 20)"><circle r="7" cx="0" cy="-8" fill="#F4B6AE"/><circle r="7" cx="8" cy="0" fill="#F4B6AE"/><circle r="7" cx="0" cy="8" fill="#F4B6AE"/><circle r="7" cx="-8" cy="0" fill="#F4B6AE"/><circle r="5" fill="#F5C36B"/></g>` : "";
+  return `<svg viewBox="0 0 140 140"><g class="chick" id="chick" style="transform-box: fill-box">
+    <g transform="translate(70 140) scale(${stage.scale}) translate(-70 -140)">
+      <ellipse cx="70" cy="134" rx="46" ry="7" fill="#F5C36B" opacity=".45"/>
+      <path d="M58 122 v12 M82 122 v12" stroke="#E8913F" stroke-width="5" stroke-linecap="round"/>
+      <path d="M70 26 q-4 -16 8 -16 q6 1 3 8" stroke="#5B4636" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <circle cx="70" cy="78" r="50" fill="#FFE07A" stroke="#5B4636" stroke-width="5"/>
+      <path d="M118 84 q10 6 0 18 q-8 4 -10 -6" fill="#F5C36B" stroke="#5B4636" stroke-width="4" stroke-linejoin="round"/>
+      ${eyes}
+      <circle cx="42" cy="84" r="8" fill="#F4B6AE" opacity=".8"/><circle cx="98" cy="84" r="8" fill="#F4B6AE" opacity=".8"/>
+      <path d="M63 80 l7 7 l7 -7 z" fill="#E8913F" stroke="#5B4636" stroke-width="3" stroke-linejoin="round"/>
+      ${flower}
+    </g></g></svg>`;
+}
+
+/* ---------- 計算：成長與今日到齊 ---------- */
+function growth() {
+  const byDay = {};
+  state.events.forEach(e => { (byDay[dayKey(e.at)] ||= new Set()).add(e.who); });
+  const fullDays = Object.values(byDay).filter(s => FAMILY.every(f => s.has(f.id))).length;
+  const today = byDay[dayKey(now())] || new Set();
+  let idx = 0; STAGES.forEach((s, i) => { if (fullDays >= s.days) idx = i; });
+  return { fullDays, today, stage: STAGES[idx], next: STAGES[idx + 1] };
+}
+function lastOf(who, filter = () => true) {
+  for (let i = state.events.length - 1; i >= 0; i--) {
+    const e = state.events[i]; if (e.who === who && filter(e)) return e;
+  }
+  return null;
+}
+
+/* ---------- 畫面：小屋 ---------- */
+function renderHome() {
+  const g = growth();
+  const hour = new Date().getHours();
+  const night = hour >= 22 || hour < 6;
+  const latest = state.events[state.events.length - 1];
+  const asleep = night && latest && latest.type === "sleep";
+  $("#room").classList.toggle("night", night);
+  $("#room").classList.toggle("sleeping", !!asleep);
+  const ck = g.stage.name + asleep;            // 只在外觀改變時重畫，避免打斷蹦跳動畫
+  if ($("#chickWrap").dataset.k !== ck) { $("#chickWrap").innerHTML = chickSVG(g.stage, asleep); $("#chickWrap").dataset.k = ck; }
+
+  $("#stageName").textContent = g.stage.name;
+  const pct = g.next ? (g.fullDays - g.stage.days) / (g.next.days - g.stage.days) * 100 : 100;
+  $("#growBar").style.width = Math.min(100, pct) + "%";
+  $("#growText").textContent = g.next ? `全家到齊 ${g.fullDays} 天` : `全家到齊 ${g.fullDays} 天・長大了！`;
+  $("#todayDots").innerHTML = `<span class="muted" style="align-self:center">今天來過：</span>` +
+    FAMILY.map(f => `<span class="dot ${g.today.has(f.id) ? "on" : ""}">${f.icon} ${f.name}</span>`).join("");
+
+  // 腳印：每位家人最近一次（對稱：每個人看到的都一樣，包含自己）
+  const rows = FAMILY.map(f => ({ f, e: lastOf(f.id, e => e.type !== "dining") }));
+  $("#trace").innerHTML = rows.map(({ f, e }) => {
+    if (state.paused[f.id]) return `<li>🌙 <span>${f.name} 在休息</span><span class="t">暫停分享</span></li>`;
+    if (!e) return `<li style="opacity:.45">👣 <span>${f.name} 還沒來過</span></li>`;
+    const label = e.type === "pinch" ? "捏了大家一下" : ACTIONS[e.type].label;
+    return `<li style="opacity:${fade(e.at)}">👣 <span>${f.name} ${ago(e.at)}${label}</span><span class="t">${new Date(e.at).toTimeString().slice(0, 5)}</span></li>`;
+  }).join("");
+
+  $("#prints").innerHTML = rows.filter(r => r.e && !state.paused[r.f.id]).map(({ f, e }, i) =>
+    `<span class="print" title="${f.name}" style="left:${12 + i * 28}%;opacity:${fade(e.at)}">👣</span>`).join("");
+
+  // 今天按過的按鈕打勾
+  document.querySelectorAll(".btn[data-act]").forEach(b => {
+    const done = lastOf(me, e => e.type === b.dataset.act && dayKey(e.at) === dayKey(now()));
+    b.classList.toggle("done", !!done);
+  });
+  document.body.classList.toggle("paused", !!state.paused[me]);
+}
+
+/* ---------- 畫面：餐桌 ---------- */
+const SEAT_POS = [[50, 2], [50, 70], [7, 36], [93, 36], [22, 2], [78, 70]];
+function renderTable() {
+  const scene = $("#tableScene");
+  scene.querySelectorAll(".seat").forEach(s => s.remove());
+  const active = id => state.dining[id] && now() - state.dining[id] < DINING_MINUTES * 60000;
+  FAMILY.forEach((f, i) => {
+    const [x, y] = SEAT_POS[i % SEAT_POS.length];
+    const on = active(f.id);
+    const last = lastOf(f.id, e => e.type === "dining" || e.type === "ate");
+    const el = document.createElement("div");
+    el.className = "seat" + (on ? " on" : "");
+    el.style.left = `calc(${x}% - 37px)`; el.style.top = `${y}%`;
+    el.innerHTML = `<div class="c">${on ? "🐥" : ""}</div>${f.name}<small>${on ? "吃飯中" : last ? "🕒 " + ago(last.at) + "吃過" : "還沒來"}</small>`;
+    scene.appendChild(el);
+  });
+  const eating = FAMILY.filter(f => active(f.id));
+  const others = eating.filter(f => f.id !== me).map(f => f.name);
+  $("#tableMsg").innerHTML = active(me) && others.length
+    ? `✨ 你和${others.join("、")}<b style="color:var(--accent)">同時</b>在吃飯！<br>${PET}：「好像一家人坐在一起耶～」`
+    : active(me) ? `${PET}陪你吃，家人入座時會一起出現喔`
+    : eating.length ? `${eating.map(f => f.name).join("、")}正在吃飯，要不要一起入座？` : `<span class="muted">餐桌空空的，吃飯時來坐坐吧</span>`;
+  $("#eatBtn").textContent = active(me) ? "✅ 吃完了（離席）" : "🍚 我在吃飯（入座）";
+}
+
+/* ---------- 畫面：回憶問答 ---------- */
+function weekNo(t = now()) { return Math.floor((t / 86400000 + 4) / 7); }   // 以週一為一週的開始
+function renderQuiz() {
+  const w = weekNo();
+  const picks = [0, 1, 2].map(i => QUIZ[(w * 3 + i) % QUIZ.length]);
+  const done = (state.quiz[me] && state.quiz[me][w]) || {};
+  const mon = new Date((w * 7 - 4) * 86400000), sun = new Date(mon.getTime() + 6 * 86400000), md = d => (d.getMonth() + 1) + "/" + d.getDate();
+  $("#quizWeek").textContent = md(mon) + "–" + md(sun) + " 這週・題目來自家庭回憶庫（目前為手動整理題庫，RAG 版會由 AI 自動出題）";
+  $("#quiz").innerHTML = picks.map((q, qi) => {
+    const pickd = done[qi];
+    const mem = MEMORIES.find(m => m.id === q.mem);
+    return `<div class="card q"><h3>Q${qi + 1}. ${q.q}</h3>${q.opts.map((o, oi) => {
+      let cls = "";
+      if (pickd !== undefined) { if (oi === q.ans) cls = "right"; else if (oi === pickd) cls = "wrong"; }
+      return `<button class="opt ${cls}" data-q="${qi}" data-o="${oi}" ${pickd !== undefined ? "disabled" : ""}>${"ABC"[oi]}. ${o}${cls === "right" ? " ✓" : ""}</button>`;
+    }).join("")}
+    ${pickd !== undefined ? `<div class="unlock">${pickd === q.ans ? "🎉 答對！" + q.unlock : "差一點～答案是 " + q.opts[q.ans] + "。答對才能解鎖喔"}</div>
+      <div class="src">📖 出處：${mem.by}的回憶「${mem.text}」</div>` : ""}</div>`;
+  }).join("");
+}
+$("#quiz").addEventListener("click", e => {
+  const b = e.target.closest(".opt"); if (!b || b.disabled) return;
+  state = Store.load();
+  const w = weekNo();
+  ((state.quiz[me] ||= {})[w] ||= {})[b.dataset.q] = +b.dataset.o;
+  Store.save(state); renderQuiz();
+});
+
+/* ---------- 暖暖說話、動畫 ---------- */
+let bubbleTimer;
+function say(text, ms = 3200) {
+  const b = $("#bubble"); b.textContent = text; b.classList.add("show");
+  clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => b.classList.remove("show"), ms);
+}
+function hop() { const c = $("#chick"); if (!c) return; c.classList.remove("hop"); void c.getBBox(); c.classList.add("hop"); }
+function hearts(n = 6) {
+  const room = $("#room");
+  for (let i = 0; i < n; i++) setTimeout(() => {
+    const h = document.createElement("span"); h.className = "heart"; h.textContent = "💗";
+    h.style.left = (40 + Math.random() * 20) + "%"; h.style.top = "55%";
+    h.style.setProperty("--dx", (Math.random() * 120 - 60) + "px");
+    room.appendChild(h); setTimeout(() => h.remove(), 1700);
+  }, i * 140);
+}
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); setTimeout(() => el.classList.remove("on"), 3000); }
+
+/* ---------- 收到家人的動作（被動感知） ---------- */
+const seenKey = () => "warmnest:seen:" + me;
+function markSeen(t) { if (t > (+localStorage.getItem(seenKey()) || 0)) localStorage.setItem(seenKey(), t); }
+function reactToNew(first) {
+  const seen = +localStorage.getItem(seenKey()) || 0;
+  const fresh = state.events.filter(e => e.at > seen && e.who !== me);
+  if (!fresh.length) return;
+  markSeen(Math.max(...fresh.map(e => e.at)));
+  const pinches = fresh.filter(e => e.type === "pinch");
+  if (first && fresh.length > 1) {      // 剛打開：彙整「你不在的時候」
+    const names = [...new Set(fresh.map(e => member(e.who).name))].join("、");
+    say(`你不在的時候，${names}來看過我喔${pinches.length ? `，還捏了你 ${pinches.length} 下！` : "～"}`, 4500);
+    if (pinches.length) { hop(); hearts(); }
+    return;
+  }
+  const e = fresh[fresh.length - 1];
+  const who = member(e.who).name;
+  if (pinches.length) { hop(); hearts(); say(`${member(pinches[pinches.length - 1].who).name}捏了你一下喔！💗`); }
+  else if (e.type === "dining") { hop(); say(`${who}在餐桌吃飯，要不要一起？🍚`); }
+  else if (e.type !== "open") { hop(); say(`${who}${ACTIONS[e.type].news}～`); }
+}
+
+/* ---------- 互動 ---------- */
+document.querySelectorAll(".btn[data-act]").forEach(b => b.addEventListener("click", () => {
+  const ev = addEvent(b.dataset.act);
+  hop(); say(ev ? ACTIONS[b.dataset.act].say : "暫停分享中，我只偷偷記在心裡～");
+  renderHome();
+}));
+
+// 捏一下：按住 0.7 秒
+(() => {
+  const btn = $("#pinch"), fill = $("#pinchFill"); let t0 = 0, raf;
+  let timer;
+  const loop = () => { fill.style.width = Math.min(1, (now() - t0) / 700) * 100 + "%"; raf = requestAnimationFrame(loop); };
+  const start = e => { e.preventDefault(); t0 = now(); raf = requestAnimationFrame(loop); timer = setTimeout(() => stop(true), 700); };
+  const stop = ok => {
+    cancelAnimationFrame(raf); clearTimeout(timer); fill.style.width = 0; if (!t0) return; t0 = 0;
+    if (ok === true) { addEvent("pinch"); hop(); hearts(4); say("捏～已經傳給大家了！"); renderHome(); }
+  };
+  btn.addEventListener("pointerdown", start);
+  ["pointerup", "pointerleave", "pointercancel"].forEach(ev => btn.addEventListener(ev, () => stop(false)));
+})();
+
+$("#eatBtn").addEventListener("click", () => {
+  state = Store.load();
+  const on = state.dining[me] && now() - state.dining[me] < DINING_MINUTES * 60000;
+  if (on) delete state.dining[me];
+  else if (!state.paused[me]) { state.dining[me] = now(); Store.save(state); addEvent("dining"); state = Store.load(); }
+  Store.save(state); renderTable();
+});
+
+/* ---------- 聊天（Gradio 接上前用內建的呆萌回覆） ---------- */
+function statusSummary() {
+  return FAMILY.filter(f => f.id !== me).map(f => {
+    if (state.paused[f.id]) return `${f.name}在休息`;
+    const e = lastOf(f.id, e => e.type !== "dining");
+    return e ? `${f.name}${ago(e.at)}${e.type === "pinch" ? "捏了大家一下" : ACTIONS[e.type].label}` : `${f.name}今天還沒來`;
+  }).join("，");
+}
+function localReply(text) {
+  if (/還好|家人|大家|爸|媽|今天/.test(text) && !/說/.test(text)) return `我看看喔…${statusSummary()}。大家都有好好的啦，啾！`;
+  if (/晚安|睡/.test(text)) { addEvent("sleep"); return "好喔～我會跟大家說你要睡了，晚安啾 🌙"; }
+  if (/想你|想念|愛/.test(text)) { addEvent("pinch"); return "我幫你捏了大家一下，他們會看到愛心喔 💗"; }
+  if (/開心|心情/.test(text)) return "有人來看我我就超開心！你今天開心嗎？";
+  if (/吃/.test(text)) return "我最喜歡吃飯時間了～記得吃飽飽喔 🍚";
+  return ["啾？我聽不太懂，但我很喜歡你跟我說話～", "嗯嗯！我會記住的（應該啦）", "啾啾～要不要按一下『捏一下』？"][Math.floor(Math.random() * 3)];
+}
+function addMsg(text, who) {
+  const d = document.createElement("div"); d.className = "msg " + who; d.textContent = text;
+  $("#chat").appendChild(d); $("#chat").scrollTop = 1e9;
+}
+async function askGradio(text) {
+  const space = Prefs.get("gradio", "");
+  if (!space) return null;
+  try {
+    const { Client } = await import("https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js");
+    const app = await Client.connect(space);
+    const ctx = `[說話的人：${member(me).name}；家人狀態：${statusSummary()}]`;
+    const r = await app.predict("/chat", { message: ctx + "\n" + text });
+    return Array.isArray(r.data) ? String(r.data[0]) : String(r.data);
+  } catch (err) { console.warn("Gradio 失敗，改用內建回覆", err); return null; }
+}
+async function sendChat(text) {
+  text = text.trim(); if (!text) return;
+  addMsg(text, "me"); $("#chatInput").value = "";
+  const r = await askGradio(text);
+  addMsg(r || localReply(text), "bot");
+  renderHome();
+}
+$("#chatSend").addEventListener("click", () => sendChat($("#chatInput").value));
+$("#chatInput").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) sendChat(e.target.value); });
+$("#quick").addEventListener("click", e => { if (e.target.tagName === "BUTTON") sendChat(e.target.textContent); });
+function renderAIMode() {
+  const s = Prefs.get("gradio", "");
+  $("#aiMode").textContent = s ? `🤖 已連到 Gradio：${s}（失敗時自動改用內建回覆）` : "🤖 目前是內建回覆（未連 Gradio）。到 ⚙️ 填入 Space 名稱即可接上 LLM。";
+}
+
+/* ---------- 分頁 ---------- */
+document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("on", p.id === "page-" + b.dataset.page));
+  renderAll();
+}));
+
+/* ---------- 身分與設定 ---------- */
+$("#pick").innerHTML = FAMILY.map(f => `<button data-id="${f.id}"><i>${f.icon}</i>${f.name}</button>`).join("");
+$("#pick").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  setMe(b.dataset.id);
+});
+function setMe(id) {
+  const changed = me !== id;
+  me = id; sessionStorage.setItem("warmnest:who", id);
+  const f = member(id);
+  $("#whoName").textContent = f.name;
+  const big = Prefs.get("big:" + id, f.elder);       // 長輩預設大字
+  document.body.classList.toggle("big", big);
+  $("#bigToggle").checked = big;
+  $("#pauseToggle").checked = !!state.paused[id];
+  $("#modal").classList.remove("on");
+  if (changed) {
+    if (!localStorage.getItem(seenKey())) markSeen(now());
+    openApp();
+  }
+}
+$("#whoChip").addEventListener("click", () => { $("#settings").style.display = ""; $("#modal").classList.add("on"); });
+$("#closeModal").addEventListener("click", () => $("#modal").classList.remove("on"));
+$("#pauseToggle").addEventListener("change", e => {
+  state = Store.load(); state.paused[me] = e.target.checked; Store.save(state); renderAll();
+});
+$("#bigToggle").addEventListener("change", e => { Prefs.set("big:" + me, e.target.checked); document.body.classList.toggle("big", e.target.checked); });
+$("#gradioInput").value = Prefs.get("gradio", "");
+$("#gradioInput").addEventListener("change", e => { Prefs.set("gradio", e.target.value.trim()); renderAIMode(); });
+$("#clearBtn").addEventListener("click", () => {
+  if (!confirm("清除所有家人的紀錄？")) return;
+  Store.save(Store.empty()); state = Store.load(); renderAll();
+});
+$("#seedBtn").addEventListener("click", () => {   // 讓 Demo 影片一開始就有「腳印」與「成長」
+  const s = Store.empty(), H = 3600e3, D = 24 * H, t = now();
+  for (let d = 4; d >= 1; d--) FAMILY.forEach((f, i) => {
+    s.events.push({ id: "s" + d + i, who: f.id, type: ["morning", "ate", "home", "sleep"][(d + i) % 4], at: t - d * D + i * H });
+  });
+  const others = FAMILY.filter(f => f.id !== me);
+  if (others[0]) s.events.push({ id: "sa", who: others[0].id, type: "ate", at: t - 10 * 60000 });
+  if (others[1]) s.events.push({ id: "sb", who: others[1].id, type: "home", at: t - 2 * H });
+  s.events.sort((a, b) => a.at - b.at);
+  Store.save(s); markSeen(t); state = Store.load(); renderAll(); toast("已放入示範資料：4 天的紀錄＋今天的腳印");
+});
+
+/* ---------- 啟動 ---------- */
+function renderAll() { state = Store.load(); renderHome(); renderTable(); renderQuiz(); renderAIMode(); }
+let opened = false;
+function openApp() {
+  // 打開 App 本身就是訊號（30 分鐘內只記一次）
+  state = Store.load();
+  const lastOpen = lastOf(me, e => e.type === "open");
+  if (!lastOpen || now() - lastOpen.at > 30 * 60000) {
+    const seenBefore = +localStorage.getItem(seenKey()) || 0;
+    addEvent("open");
+    localStorage.setItem(seenKey(), seenBefore);   // 自己的 open 不算「已讀」家人的動作
+  }
+  renderAll();
+  reactToNew(true);
+  if (!opened) { opened = true; if (!$("#bubble").classList.contains("show")) say(`啾～${member(me).name}來了！`); }
+  if (!$("#chat").children.length) addMsg(`啾！我是${PET}～想知道家人今天好不好，問我就對了！`, "bot");
+}
+Store.subscribe(() => { state = Store.load(); reactToNew(false); renderAll(); });
+setInterval(renderAll, 60000);   // 腳印每分鐘變淡一點
+
+if (me && FAMILY.some(f => f.id === me)) setMe(me), openApp();
+else { $("#settings").style.display = "none"; $("#modal").classList.add("on"); }
+</script>
+</body>
+</html>
