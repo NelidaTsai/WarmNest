@@ -51,6 +51,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .chick-wrap svg { width: 100%; height: 100%; overflow: visible; }
 .chick { transform-origin: 50% 100%; animation: idle 3.2s ease-in-out infinite; }
 @keyframes idle { 0%,100% { transform: scale(1,1); } 50% { transform: scale(1.03,.97); } }
+.chick.img { position: relative; width: 100%; height: 100%; transform-origin: 50% 100%; }
+.chick.img img { position: absolute; left: 50%; bottom: 0; width: calc(100% * var(--s)); transform: translateX(-50%); filter: drop-shadow(0 8px 6px rgba(150,110,80,.18)); user-select: none; -webkit-user-select: none; }
+.chick.img .flower { position: absolute; width: calc(24% * var(--s)); left: 62%; bottom: calc(80% * var(--s)); }
 .chick.hop { animation: hop .6s cubic-bezier(.3,1.6,.5,1) 2; }
 @keyframes hop { 0%,100% { transform: translateY(0) scale(1,1); } 30% { transform: translateY(-34px) scale(.95,1.06); } 60% { transform: translateY(0) scale(1.08,.92); } }
 .alert { opacity: 0; }
@@ -519,6 +522,25 @@ const dayKey = t => { const d = new Date(t); return d.getFullYear() + "-" + (d.g
 const fade = t => Math.max(.28, 1 - (now() - t) / (24 * 3600e3) * .72);   // 腳印 24 小時內從 1 淡到 0.28
 
 /* ---------- 暖暖（SVG） ---------- */
+/* 暖暖的表情圖：放在 img/chick/表情.png（透明背景、正方形）。
+   哪張圖還沒放，就自動用下面的 SVG 小雞代替 */
+const FACES = ["idle", "happy", "love", "eating", "sleepy", "thinking", "surprised"];
+const faceOK = {};
+FACES.forEach(f => { const im = new Image(); im.onload = () => { faceOK[f] = true; if ($("#chickWrap")) { $("#chickWrap").dataset.k = ""; $("#lvFace").dataset.k = ""; if (state && state.events) renderHome(); } }; im.src = `img/chick/${f}.png`; });
+const faceSrc = f => faceOK[f] ? `img/chick/${f}.png` : faceOK.idle ? "img/chick/idle.png" : null;
+let tempFace = null, faceTimer;
+function setFace(f, ms = 2600) {           // 暫時換表情，時間到回到平常
+  tempFace = f; clearTimeout(faceTimer);
+  faceTimer = setTimeout(() => { tempFace = null; renderHome(); }, ms);
+  renderHome();
+}
+const FLOWER = `<svg class="flower" viewBox="-16 -16 32 32"><g stroke="#7A5A43" stroke-width="1.6"><circle r="6.5" cx="0" cy="-7" fill="#F4B6AE"/><circle r="6.5" cx="7" cy="0" fill="#F4B6AE"/><circle r="6.5" cx="0" cy="7" fill="#F4B6AE"/><circle r="6.5" cx="-7" cy="0" fill="#F4B6AE"/></g><circle r="4.5" fill="#F5C36B"/></svg>`;
+function chickArt(stage, face) {
+  const src = faceSrc(face);
+  if (!src) return chickSVG(stage, face === "sleepy");
+  return `<div class="chick img" id="chick" style="--s:${stage.scale}"><img src="${src}" alt="暖暖" draggable="false">${stage.flower ? FLOWER : ""}</div>`;
+}
+
 // 毛茸茸的輪廓：圓周上一圈小弧線（同一個種子，每次畫出來一樣）
 function fluffPath(cx, cy, r, n = 34, amp = 3.2) {
   let d = "";
@@ -580,13 +602,18 @@ function renderHome() {
   const asleep = night && latest && latest.type === "sleep";
   $("#room").classList.toggle("night", night);
   $("#room").classList.toggle("sleeping", !!asleep);
-  const ck = g.stage.name + asleep;            // 只在外觀改變時重畫，避免打斷蹦跳動畫
-  if ($("#chickWrap").dataset.k !== ck) { $("#chickWrap").innerHTML = chickSVG(g.stage, asleep); $("#chickWrap").dataset.k = ck; }
+  const face = asleep ? "sleepy" : tempFace || "idle";
+  const ck = g.stage.name + face + !!faceSrc(face);   // 只在外觀改變時重畫，避免打斷蹦跳動畫
+  if ($("#chickWrap").dataset.k !== ck) {
+    const hopping = $("#chick") && $("#chick").classList.contains("hop");
+    $("#chickWrap").innerHTML = chickArt(g.stage, face); $("#chickWrap").dataset.k = ck;
+    if (hopping) $("#chick").classList.add("hop");
+  }
 
   // 左上：等級＝成長階段，經驗條＝離下一階段還差幾天「全家到齊」
   const lv = STAGES.indexOf(g.stage) + 1;
   $("#lvNum").textContent = lv;
-  if ($("#lvFace").dataset.k !== String(lv)) { $("#lvFace").innerHTML = miniChick(); $("#lvFace").dataset.k = lv; }
+  if ($("#lvFace").dataset.k !== String(lv)) { $("#lvFace").innerHTML = faceSrc("idle") ? `<img src="${faceSrc("idle")}" alt="" style="width:100%">` : miniChick(); $("#lvFace").dataset.k = lv; }
   const pct = g.next ? (g.fullDays - g.stage.days) / (g.next.days - g.stage.days) * 100 : 100;
   $("#growBar").style.width = Math.max(4, Math.min(100, pct)) + "%";
   $("#whoChip").title = `${g.stage.name}・全家到齊 ${g.fullDays} 天` + (g.next ? `，再 ${g.next.days - g.fullDays} 天長成${g.next.name}` : "");
@@ -724,7 +751,10 @@ function say(text, ms = 3200) {
   $("#bubble").textContent = text; $("#thought").classList.add("talking");
   clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => $("#thought").classList.remove("talking"), ms);
 }
-function hop() { const c = $("#chick"); if (!c) return; c.classList.remove("hop"); void c.getBBox(); c.classList.add("hop"); }
+function hop(face) {
+  if (face) setFace(face);
+  const c = $("#chick"); if (!c) return; c.classList.remove("hop"); void c.getBoundingClientRect(); c.classList.add("hop");
+}
 function hearts(n = 6) {
   const room = $("#room");
   for (let i = 0; i < n; i++) setTimeout(() => {
@@ -740,7 +770,7 @@ function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add
 let gift = null;   // 「你不在的時候」的彙整，點禮物才打開
 $("#gift").addEventListener("click", () => {
   if (!gift) return;
-  $("#gift").classList.remove("on"); hop(); say(gift.text, 5000);
+  $("#gift").classList.remove("on"); hop(gift.pinches ? "love" : "happy"); say(gift.text, 5000);
   if (gift.pinches) hearts(Math.min(10, 3 + gift.pinches * 2));
   gift = null;
 });
@@ -761,15 +791,15 @@ function reactToNew(first) {
   }
   const e = fresh[fresh.length - 1];
   const who = member(e.who).name;
-  if (pinches.length) { hop(); hearts(); say(`${member(pinches[pinches.length - 1].who).name}捏了你一下喔！💗`); }
-  else if (e.type === "dining") { hop(); say(`${who}在餐桌吃飯，要不要一起？🍚`); }
-  else if (e.type !== "open") { hop(); say(`${who}${ACTIONS[e.type].news}～`); }
+  if (pinches.length) { hop("love"); hearts(); say(`${member(pinches[pinches.length - 1].who).name}捏了你一下喔！💗`); }
+  else if (e.type === "dining") { hop("surprised"); say(`${who}在餐桌吃飯，要不要一起？🍚`); }
+  else if (e.type !== "open") { hop("surprised"); say(`${who}${ACTIONS[e.type].news}～`); }
 }
 
 /* ---------- 互動 ---------- */
 document.querySelectorAll(".act[data-act]").forEach(b => b.addEventListener("click", () => {
   const ev = addEvent(b.dataset.act);
-  hop(); say(ev ? ACTIONS[b.dataset.act].say : "暫停分享中，我只偷偷記在心裡～");
+  hop({ ate: "eating", sleep: "sleepy" }[b.dataset.act] || "happy"); say(ev ? ACTIONS[b.dataset.act].say : "暫停分享中，我只偷偷記在心裡～");
   renderHome();
 }));
 
@@ -781,7 +811,7 @@ document.querySelectorAll(".act[data-act]").forEach(b => b.addEventListener("cli
   const start = e => { e.preventDefault(); t0 = now(); raf = requestAnimationFrame(loop); timer = setTimeout(() => stop(true), 700); };
   const stop = ok => {
     cancelAnimationFrame(raf); clearTimeout(timer); fill.style.setProperty("--p", 0); if (!t0) return; t0 = 0;
-    if (ok === true) { addEvent("pinch"); hop(); hearts(4); say("捏～已經傳給大家了！"); renderHome(); }
+    if (ok === true) { addEvent("pinch"); hop("love"); hearts(4); say("捏～已經傳給大家了！"); renderHome(); }
   };
   btn.addEventListener("pointerdown", start);
   ["pointerup", "pointerleave", "pointercancel"].forEach(ev => btn.addEventListener(ev, () => stop(false)));
@@ -813,6 +843,8 @@ function localReply(text) {
 }
 /* 聊天用的小雞（不用 id，避免和小屋的暖暖衝突） */
 function miniChick(mood = "") {
+  const src = faceSrc(mood === "think" ? "thinking" : mood === "hop" ? "happy" : "idle");
+  if (src) return `<img src="${src}" alt="" style="width:100%;height:100%;object-fit:contain">`;
   const eyes = mood === "think"
     ? `<path d="M30 40 q5 -4 10 0 M60 40 q5 -4 10 0" stroke="#5B4636" stroke-width="4" fill="none" stroke-linecap="round"/>`
     : `<circle cx="35" cy="41" r="5" fill="#5B4636"/><circle cx="65" cy="41" r="5" fill="#5B4636"/><circle cx="37" cy="39" r="1.8" fill="#fff"/><circle cx="67" cy="39" r="1.8" fill="#fff"/>`;
@@ -890,7 +922,7 @@ async function sendChat(text) {
   if (typing) typing.remove();
   addMsg(r || localReply(text), "bot", usingAI && !r ? "（大腦暫時連不上，先用內建回覆）" : "");
   setChatChick("hop", r ? "剛剛回你了！" : "在小屋裡等你說話");
-  hop();                         // 小屋裡的暖暖也蹦一下
+  hop("happy");                  // 小屋裡的暖暖也蹦一下
   chatBusy = false; $("#chatInput").disabled = $("#chatSend").disabled = false; $("#chatInput").focus();
   renderHome();
 }
