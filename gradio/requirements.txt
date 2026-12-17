@@ -1,2 +1,3 @@
 groq
 opencc-python-reimplemented
+sentence-transformers

@@ -9,6 +9,8 @@
 - `docs/開發紀錄.md`：每次改動的設計決定、遇到的問題與解法（期末「專案反思」的素材）
 - `gradio/`：暖暖聊天後端（Gradio＋Groq），部署到 Hugging Face Spaces；人設在 `gradio/persona.txt`。API 金鑰只放在 Space 的 Secrets（`GROQ_API_KEY`），絕對不能寫進 repo 或 `index.html`
 - `docs/暖暖人設.md`：人設的設計決定與三個模型的比較表
+- `gradio/memories.json`：家庭回憶庫（RAG 的資料）。每則要有 `id`、`by`（誰說的）、`tag`（家常菜／小時候／過年／旅行）、`text`
+- `gradio/rag.py`：回憶檢索；Colab 上用多語言向量模型，沒有時退回中文二字組檢索
 
 ## 風格
 - 色票只能用這些（已寫成 CSS 變數，不要另外寫死色碼）：
@@ -27,7 +29,8 @@
 ## 怎麼改常見的東西
 - **家庭成員**：改 `<script>` 最上面的 `FAMILY`（`id` 不可重複；`elder: true` 預設大字）
 - **新增狀態按鈕**：在 `ACTIONS` 加一筆（`label` 用在腳印、`news` 用在通知家人、`say` 是暖暖對按的人說的話），再在 `.btns` 加 `<button class="btn" data-act="新id">`
-- **回憶題庫**：`MEMORIES`（回憶原文）＋`QUIZ`（題目要用 `mem` 對回出處）。題目必須能在回憶原文找到答案
+- **回憶題庫**：AI 出題讀 `gradio/memories.json`；`index.html` 裡的 `MEMORIES`＋`QUIZ` 只是沒接上 AI 時的備用題庫。題目必須能在回憶原文找到答案
+- **AI 產生的文字**放進畫面時一律經過 `esc()`，不可以直接塞進 innerHTML
 - **成長階段**：`STAGES`。「全家到齊才長大」是遊戲機制，不是文獻結論，報告裡不要寫成研究發現
 
 ## 新增場景（分頁）的格式

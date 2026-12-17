@@ -454,32 +454,70 @@ function renderTable() {
 }
 
 /* ---------- 畫面：回憶問答 ---------- */
-function weekNo(t = now()) { return Math.floor((t / 86400000 + 4) / 7); }   // 以週一為一週的開始
+function weekNo(t = now()) { return Math.floor(((t - new Date().getTimezoneOffset() * 60000) / 86400000 + 4) / 7); }   // 以當地時間週日為一週的開始（週日出新題）
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function currentQuiz(w) {
+  // 有 AI 出的本週題目就用它（全家共用同一份）；沒有就用手動題庫
+  const ai = state.aiQuiz;
+  if (ai && ai.week === w && ai.items && ai.items.length) return { key: w + "ai", items: ai.items, ai };
+  const items = [0, 1, 2].map(i => QUIZ[(w * 3 + i) % QUIZ.length]).map(q => {
+    const mem = MEMORIES.find(m => m.id === q.mem);
+    return { ...q, by: mem.by, src: mem.text };
+  });
+  return { key: String(w), items, ai: null };
+}
+let quizBusy = false;
 function renderQuiz() {
   const w = weekNo();
-  const picks = [0, 1, 2].map(i => QUIZ[(w * 3 + i) % QUIZ.length]);
-  const done = (state.quiz[me] && state.quiz[me][w]) || {};
+  const { key, items, ai } = currentQuiz(w);
+  const done = (state.quiz[me] && state.quiz[me][key]) || {};
   const mon = new Date((w * 7 - 4) * 86400000), sun = new Date(mon.getTime() + 6 * 86400000), md = d => (d.getMonth() + 1) + "/" + d.getDate();
-  $("#quizWeek").textContent = md(mon) + "–" + md(sun) + " 這週・題目來自家庭回憶庫（目前為手動整理題庫，RAG 版會由 AI 自動出題）";
-  $("#quiz").innerHTML = picks.map((q, qi) => {
+  const canAI = !!Prefs.get("gradio", "");
+  $("#quizWeek").innerHTML = esc(md(mon) + "–" + md(sun) + " 這週・") + (ai
+    ? `🐥 暖暖從家庭回憶庫出的題目（主題：${esc(ai.theme)}・${esc(member(ai.by).name)} 請暖暖出的）`
+    : "題目來自手動整理的題庫" + (canAI
+      ? `<br><button class="small-btn" id="aiQuizBtn" style="margin-top:8px" ${quizBusy ? "disabled" : ""}>${quizBusy ? "暖暖正在翻回憶…（約 20 秒）" : "🐥 請暖暖從回憶庫出本週題目"}</button>`
+      : "（到 ⚙️ 接上 AI 後，暖暖就能從回憶庫出題）"));
+  $("#quiz").innerHTML = items.map((q, qi) => {
     const pickd = done[qi];
-    const mem = MEMORIES.find(m => m.id === q.mem);
-    return `<div class="card q"><h3>Q${qi + 1}. ${q.q}</h3>${q.opts.map((o, oi) => {
+    return `<div class="card q"><h3>Q${qi + 1}. ${esc(q.q)}</h3>${q.opts.map((o, oi) => {
       let cls = "";
       if (pickd !== undefined) { if (oi === q.ans) cls = "right"; else if (oi === pickd) cls = "wrong"; }
-      return `<button class="opt ${cls}" data-q="${qi}" data-o="${oi}" ${pickd !== undefined ? "disabled" : ""}>${"ABC"[oi]}. ${o}${cls === "right" ? " ✓" : ""}</button>`;
+      return `<button class="opt ${cls}" data-q="${qi}" data-o="${oi}" ${pickd !== undefined ? "disabled" : ""}>${"ABC"[oi]}. ${esc(o)}${cls === "right" ? " ✓" : ""}</button>`;
     }).join("")}
-    ${pickd !== undefined ? `<div class="unlock">${pickd === q.ans ? "🎉 答對！" + q.unlock : "差一點～答案是 " + q.opts[q.ans] + "。答對才能解鎖喔"}</div>
-      <div class="src">📖 出處：${mem.by}的回憶「${mem.text}」</div>` : ""}</div>`;
+    ${pickd !== undefined ? `<div class="unlock">${pickd === q.ans ? "🎉 答對！" + esc(q.unlock) : "差一點～答案是 " + esc(q.opts[q.ans]) + "。答對才能解鎖喔"}</div>
+      <div class="src">📖 出處：${esc(q.by)}的回憶「${esc(q.src)}」</div>` : ""}</div>`;
   }).join("");
+}
+async function askQuiz() {
+  if (quizBusy) return;
+  quizBusy = true; renderQuiz();
+  const w = weekNo();
+  try {
+    const app = await gradioClient();
+    const r = await withTimeout(app.predict("/quiz", { week: w }), 90000);
+    const data = JSON.parse(Array.isArray(r.data) ? r.data[0] : r.data);
+    if (data.error) throw new Error(data.error);
+    const items = (data.items || []).filter(q => q && q.q && Array.isArray(q.opts) && q.opts.length === 3 && q.ans >= 0 && q.ans <= 2);
+    if (!items.length) throw new Error("沒有可用的題目");
+    state = Store.load();
+    state.aiQuiz = { week: w, theme: data.theme, items, by: me, at: now() };
+    Store.save(state);
+    toast(`🐥 暖暖出好 ${items.length} 題了！`);
+  } catch (err) {
+    console.warn("出題失敗", err); gClient = null;
+    toast("暖暖出題失敗，先玩手動題庫（Colab 還開著嗎？）");
+  }
+  quizBusy = false; renderQuiz();
 }
 $("#quiz").addEventListener("click", e => {
   const b = e.target.closest(".opt"); if (!b || b.disabled) return;
   state = Store.load();
-  const w = weekNo();
-  ((state.quiz[me] ||= {})[w] ||= {})[b.dataset.q] = +b.dataset.o;
+  const { key } = currentQuiz(weekNo());
+  ((state.quiz[me] ||= {})[key] ||= {})[b.dataset.q] = +b.dataset.o;
   Store.save(state); renderQuiz();
 });
+$("#quizWeek").addEventListener("click", e => { if (e.target.id === "aiQuizBtn") askQuiz(); });
 
 /* ---------- 暖暖說話、動畫 ---------- */
 let bubbleTimer;
