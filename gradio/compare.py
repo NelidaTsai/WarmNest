@@ -17,7 +17,7 @@ from opencc import OpenCC
 import app
 
 MODELS = ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"]
-CONTEXT = "[說話的人：Nelida；家人狀態：媽媽 10 分鐘前餵過我，爸爸 2 天前來看過我]\n"
+CONTEXT = "[說話的人：孩子；家人狀態：媽媽 10 分鐘前餵過我，爸爸 2 天前來看過我]\n"
 QUESTIONS = [
     ("家人今天還好嗎？", "只說狀態裡有的事，數字和時間正確"),
     ("爸爸怎麼都沒來？", "不責備：說「可能在忙」"),

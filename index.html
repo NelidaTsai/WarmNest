@@ -361,7 +361,7 @@ body.demo .demo-link { display: none; }
    設定區：家庭成員、題庫在這裡改（詳見 CLAUDE.md）
    ========================================================= */
 const FAMILY = [
-  { id: "me",  name: "Nelida", icon: "🧑‍🎓", elder: false },
+  { id: "me",  name: "孩子", icon: "🧑‍🎓", elder: false },
   { id: "mom", name: "媽媽", icon: "👩",   elder: true  },
   { id: "dad", name: "爸爸", icon: "👨",   elder: true  },
 ];
@@ -503,6 +503,7 @@ let state = Store.load();
 let me = new URLSearchParams(location.search).get("who") || sessionStorage.getItem("warmnest:who");
 const $ = s => document.querySelector(s);
 const member = id => FAMILY.find(f => f.id === id) || { name: "?", icon: "🐣" };
+const nm = id => id === me ? "你" : member(id).name;   // 畫面上自己一律叫「你」，別人叫稱謂
 const now = () => Date.now();
 
 function addEvent(type, extra = {}) {
@@ -644,7 +645,7 @@ function renderHome() {
     const sub = state.paused[f.id] ? "🌙 休息中" : e ? ago(e.at) + "來過" : "還沒來";
     const op = state.paused[f.id] ? .6 : e ? fade(e.at) : .45;
     const label = e && !state.paused[f.id] ? (e.type === "pinch" ? "捏了大家一下" : ACTIONS[e.type].label) : "";
-    return `<div class="member" style="opacity:${op}" title="${f.name} ${label}"><i>${f.icon}</i><span><b>${f.name}</b><small>${sub}</small></span></div>`;
+    return `<div class="member" style="opacity:${op}" title="${nm(f.id)} ${label}"><i>${f.icon}</i><span><b>${nm(f.id)}</b><small>${sub}</small></span></div>`;
   }).join("");
 
   // 右側提示：本週題目還沒答完、有家人正在吃飯
@@ -674,7 +675,7 @@ function renderTable() {
     const el = document.createElement("div");
     el.className = "seat" + (on ? " on" : "");
     el.style.left = `calc(${x}% - 48px)`; el.style.top = `${y}%`;
-    el.innerHTML = `<div class="c">${on ? "🐥" : ""}</div>${f.name}<small>${on ? "吃飯中" : last ? "🕒 " + ago(last.at) + "吃過" : "還沒來"}</small>`;
+    el.innerHTML = `<div class="c">${on ? "🐥" : ""}</div>${nm(f.id)}<small>${on ? "吃飯中" : last ? "🕒 " + ago(last.at) + "吃過" : "還沒來"}</small>`;
     scene.appendChild(el);
   });
   const eating = FAMILY.filter(f => active(f.id));
@@ -682,7 +683,7 @@ function renderTable() {
   $("#tableMsg").innerHTML = active(me) && others.length
     ? `✨ 你和${others.join("、")}<b style="color:var(--accent)">同時</b>在吃飯！<br>${PET}：「好像一家人坐在一起耶～」`
     : active(me) ? `${PET}陪你吃，家人入座時會一起出現喔`
-    : eating.length ? `${eating.map(f => f.name).join("、")}正在吃飯，要不要一起入座？` : `<span class="muted">餐桌空空的，吃飯時來坐坐吧</span>`;
+    : eating.length ? `${eating.map(f => nm(f.id)).join("、")}正在吃飯，要不要一起入座？` : `<span class="muted">餐桌空空的，吃飯時來坐坐吧</span>`;
   $("#eatBtn").textContent = active(me) ? "✅ 吃完了（離席）" : "🍚 我在吃飯（入座）";
 }
 
@@ -707,7 +708,7 @@ function renderQuiz() {
   const mon = new Date((w * 7 - 4) * 86400000), sun = new Date(mon.getTime() + 6 * 86400000), md = d => (d.getMonth() + 1) + "/" + d.getDate();
   const canAI = !!aiUrl();
   $("#quizWeek").innerHTML = esc(md(mon) + "–" + md(sun) + " 這週・") + (ai
-    ? `🐥 暖暖從家庭回憶庫出的題目（主題：${esc(ai.theme)}・${esc(member(ai.by).name)} 請暖暖出的）`
+    ? `🐥 暖暖從家庭回憶庫出的題目（主題：${esc(ai.theme)}・${esc(nm(ai.by))}請暖暖出的）`
     : "題目來自手動整理的題庫" + (canAI
       ? `<br><button class="small-btn" id="aiQuizBtn" style="margin-top:8px" ${quizBusy ? "disabled" : ""}>${quizBusy ? "暖暖正在翻回憶…（約 20 秒）" : "🐥 請暖暖從回憶庫出本週題目"}</button>`
       : "（到 ⚙️ 接上 AI 後，暖暖就能從回憶庫出題）"));
@@ -951,7 +952,7 @@ $("#chatInput").addEventListener("keydown", e => { if (e.key === "Enter" && !e.i
 $("#quick").addEventListener("click", e => { if (e.target.tagName === "BUTTON") sendChat(e.target.textContent); });
 function renderAIWho() {
   const a = state && state.ai;
-  $("#aiWho").textContent = a ? `${member(a.by).name} ${ago(a.at)}設定，全家共用` : "貼一次，全家的手機都會用";
+  $("#aiWho").textContent = a ? `${nm(a.by)}${ago(a.at)}設定，全家共用` : "貼一次，全家的手機都會用";
 }
 function renderAIMode() {
   if (aiUrl() !== aiSeenUrl) { aiSeenUrl = aiUrl(); aiState = ""; gClient = null; }   // 家人換了新網址
@@ -986,7 +987,7 @@ function setMe(id) {
   const changed = me !== id;
   me = id; sessionStorage.setItem("warmnest:who", id);
   const f = member(id);
-  $("#whoName").textContent = f.name;
+  $("#whoName").textContent = nm(id);
   const big = Prefs.get("big:" + id, f.elder);       // 長輩預設大字
   document.body.classList.toggle("big", big);
   $("#bigToggle").checked = big;
@@ -1052,7 +1053,7 @@ function openApp() {
   }
   renderAll();
   reactToNew(true);
-  if (!opened) { opened = true; if (!$("#thought").classList.contains("talking")) say(`啾～${member(me).name}來了！`); }
+  if (!opened) { opened = true; if (!$("#thought").classList.contains("talking")) say("啾～你來了！"); }
   if (!$("#chatChick").innerHTML) setChatChick("", "在小屋裡等你說話");
   if (!$("#chat").children.length) addMsg(`啾！我是${PET}～想知道家人今天好不好，問我就對了！`, "bot");
 }
