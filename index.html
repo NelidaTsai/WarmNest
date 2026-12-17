@@ -1102,9 +1102,9 @@ function renderSync() {
   setInterval(renderAll, 60000);   // 腳印每分鐘變淡一點
   renderSync();
   if (DEMO && new URLSearchParams(location.search).has("seed")) { state = Store.load(); seedDemo(); }
-  if (me && FAMILY.some(f => f.id === me)) setMe(me), openApp();
-  if (DEMO) try { parent.postMessage("warmnest-ready", location.origin); } catch {}
+  if (me && FAMILY.some(f => f.id === me)) { setMe(me); openApp(); }
   else { $("#settings").style.display = "none"; $("#modal").classList.add("on"); }
+  if (DEMO) try { parent.postMessage("warmnest-ready", location.origin); } catch {}
 })();
 </script>
 </body>
