@@ -311,7 +311,14 @@ const QUIZ = [
    - 雲端同步：Firebase Firestore，不同手機之間同步（網址帶 ?home=家的代碼）
    ========================================================= */
 // 從 Firebase 主控台複製「網頁應用程式」的設定貼在這裡（這些值本來就會公開在網頁上，不是密碼）
-const FIREBASE_CONFIG = null;
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyD4SV0tw4LnuJrhEYVbhgZw2dqYjFBnSDY",
+  authDomain: "warmnest-777f1.firebaseapp.com",
+  projectId: "warmnest-777f1",
+  storageBucket: "warmnest-777f1.firebasestorage.app",
+  messagingSenderId: "415889561714",
+  appId: "1:415889561714:web:af104eee10e0c0c6b14aeb",
+};
 const FIREBASE_VERSION = "13.5.1";
 const KEY = "warmnest:v1";
 const emptyState = () => ({ events: [], dining: {}, paused: {}, quiz: {} });
