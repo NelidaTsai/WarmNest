@@ -11,11 +11,18 @@ import re
 from pathlib import Path
 
 import gradio as gr
-from groq import Groq
+from groq import Groq, NotFoundError
 from opencc import OpenCC
 
 PERSONA = (Path(__file__).parent / "persona.txt").read_text(encoding="utf-8")
 MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
+# 模型下架時，依序改用清單裡第一個還能用的（Groq 的模型常常更換）
+PREFERRED = [
+    "llama-3.3-70b-versatile", "qwen/qwen3.8-27b", "qwen/qwen3.6-27b", "qwen/qwen3-32b",
+    "moonshotai/kimi-k2-instruct", "openai/gpt-oss-120b",
+    "meta-llama/llama-4-maverick-17b-128e-instruct", "llama-3.1-8b-instant",
+]
+SKIP = ("whisper", "guard", "tts", "playai", "orpheus", "compound", "prompt-guard")
 MAX_TURNS = 6  # 只帶最近 6 輪對話，省 token 也避免人設被沖淡
 
 to_traditional = OpenCC("s2twp")  # 有些模型會冒出簡體字，統一轉成台灣繁體
@@ -30,6 +37,18 @@ def client():
     if _client is None:
         _client = Groq()  # 讀取環境變數 GROQ_API_KEY
     return _client
+
+
+def available_models():
+    return [m.id for m in client().models.list().data]
+
+
+def pick_model(ids):
+    for name in PREFERRED:
+        if name in ids:
+            return name
+    chat_models = [i for i in ids if not any(k in i.lower() for k in SKIP)]
+    return chat_models[0] if chat_models else None
 
 
 def split_context(text):
@@ -62,17 +81,28 @@ def build_messages(message, history):
     return messages
 
 
+def ask(model, messages):
+    resp = client().chat.completions.create(
+        model=model, messages=messages, temperature=0.7, max_completion_tokens=1024,
+    )
+    return clean(resp.choices[0].message.content)
+
+
 def chat(message, history):
+    global MODEL
     if not os.environ.get("GROQ_API_KEY"):
-        return "啾～我還沒拿到 GROQ_API_KEY，請到 Space 的 Settings → Secrets 設定喔。"
+        return "啾～我還沒拿到 GROQ_API_KEY，請到 Colab 的 🔑 或 Space 的 Secrets 設定喔。"
+    messages = build_messages(message, history)
     try:
-        resp = client().chat.completions.create(
-            model=MODEL,
-            messages=build_messages(message, history),
-            temperature=0.7,
-            max_completion_tokens=300,
-        )
-        return clean(resp.choices[0].message.content)
+        try:
+            return ask(MODEL, messages)
+        except NotFoundError:
+            new = pick_model(available_models())
+            print(f"模型 {MODEL} 不能用，自動改用 {new}")
+            if not new:
+                raise
+            MODEL = new
+            return ask(MODEL, messages)
     except Exception as err:  # 網路或額度問題時，不讓前端壞掉
         print("Groq 呼叫失敗：", repr(err))
         return "啾…我現在有點累，等一下再陪你聊好不好？"
